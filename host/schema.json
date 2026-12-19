@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "properties": {
+    "challenge": { "type": "string" },
+    "angle": { "type": "string" },
+    "note": {
+      "type": "string"
+    },
+    "draft": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "discuss",
+        "draft"
+      ]
+    }
+  },
+  "required": [
+    "challenge",
+    "angle",
+    "note",
+    "draft",
+    "action"
+  ],
+  "additionalProperties": false
+}

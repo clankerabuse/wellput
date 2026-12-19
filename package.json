@@ -1,0 +1,20 @@
+{
+  "name": "wellput",
+  "version": "1.0.0",
+  "description": "Craft replies on X with Codex",
+  "private": true,
+  "scripts": {
+    "test": "node test-ui.js && node test.js && node test-bubble.js",
+    "test:ui": "node test-ui.js",
+    "build": "esbuild count.js --bundle --minify --outfile=host/count.cjs --platform=node && esbuild count.js --bundle --minify --global-name=weights --outfile=extension/count.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.0",
+    "twitter-text": "^3.1.0"
+  }
+}

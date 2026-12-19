@@ -1,0 +1,205 @@
+// Exercise the UI against fixed inputs, without sending text to Codex.
+const {chromium} = require('playwright')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const os = require('node:os')
+const dir = path.resolve('extension')
+const scale = process.env.WELLPUT_SCREENSHOTS ? 2 : 1
+
+;(async () => {
+  const browser = await chromium.launchPersistentContext('', {
+    channel:'chromium', headless:true, viewport:{width:1080, height:800},
+    deviceScaleFactor:scale,
+    args:['--force-device-scale-factor='+scale, '--disable-extensions-except='+dir, '--load-extension='+dir]
+  })
+  try {
+    const page = browser.pages()[0]
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.setDefaultTimeout(5000)
+    await browser.addInitScript(() => {
+      if (location.protocol !== 'chrome-extension:') return
+      window.calls = []
+      let hasRetried = false
+      chrome.runtime.sendNativeMessage = async (_, req) => {
+        if (req.type === 'status' || req.type === 'logout') return {signedIn:false}
+        if (req.type === 'login') return {signedIn:true}
+        if (req.type === 'models' && !hasRetried) {
+          hasRetried = true
+          return {error:'Unavailable'}
+        }
+        if (req.type === 'models') return {models:[{
+          id:'test', name:'Test model with a very long name', description:'Example model', standard:'medium',
+          levels:[{effort:'low', description:'Quick responses'}, {effort:'medium', description:'More reasoning'}]
+        }]}
+        window.calls.push(req)
+        return new Promise(resolve => { window.finish = resolve })
+      }
+    })
+    await browser.route('https://x.com/**', route => route.fulfill({contentType:'text/html', body:`
+      <style>
+        body { margin:0; background:white; font:17px Arial }
+        article, [contenteditable] { margin:18px; max-width:480px; padding:12px 0 }
+      </style>
+      <article><a href="/writer/status/123"><time>@writer</time></a>
+        <div data-testid="tweetText">How can you tell if you really understand something?</div>
+      </article>
+      <div data-testid="tweetTextarea_0" contenteditable="true"></div>`}))
+    await page.goto('https://x.com/writer/status/123')
+    const box = page.locator('[contenteditable]')
+    await box.focus()
+    const [panel] = await Promise.all([page.waitForEvent('frameattached'), page.keyboard.press('Alt+x')])
+    await panel.waitForSelector('#login:enabled')
+    assert.equal(await panel.isVisible('#message'),false)
+    await panel.click('#login')
+    const input = panel.locator('#message')
+    const open = async () => {
+      await page.keyboard.press('Alt+x')
+      await panel.waitForSelector('#message:visible, #editor:visible')
+    }
+    const finish = async result => {
+      await panel.waitForFunction(() => typeof window.finish === 'function')
+      await panel.evaluate(data => {
+        window.finish(data)
+        delete window.finish
+      }, result)
+      await panel.waitForFunction(() => !document.body.classList.contains('busy'))
+    }
+    const show = async name => {
+      const size = page.viewportSize()
+      await panel.waitForFunction(({width, height}) => {
+        const desired = ['header', '#content', '#controls'].reduce((total, selector) =>
+          total + document.querySelector(selector).getBoundingClientRect().height, 0)
+        return innerWidth === Math.min(width-20, 410) && innerHeight === Math.min(height-20, Math.ceil(desired))
+      }, size)
+      const rect = await panel.locator('body').boundingBox()
+      const dimensions = await panel.evaluate(() => ({
+        w:innerWidth, doc:document.documentElement.scrollWidth, h:innerHeight, full:document.documentElement.scrollHeight
+      }))
+      console.log(name, dimensions.w+'×'+dimensions.h)
+      assert.ok(rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= size.width && rect.y + rect.height <= size.height)
+      if (process.env.WELLPUT_SCREENSHOTS) {
+        await page.mouse.move(0,0)
+        const x = Math.max(0, rect.x-12), y = Math.max(0, rect.y-12)
+        await page.screenshot({animations:'disabled', caret:'hide', path:path.join(os.tmpdir(), 'wellput-'+name+'.png'), clip:{
+          x,y, width:Math.min(size.width-x, rect.width+24), height:Math.min(size.height-y, rect.height+24)
+        }})
+      }
+      assert.equal(dimensions.w, dimensions.doc)
+      assert.equal(dimensions.h, dimensions.full)
+    }
+    await panel.waitForSelector('#send:enabled')
+    assert.ok(await panel.evaluate(() => Array.isArray(window.calls)))
+    await show('welcome')
+    assert.ok(await input.evaluate(el => el === document.activeElement))
+    assert.ok(await panel.isHidden('#card'))
+    await panel.click('#send')
+    await panel.waitForSelector('#notice')
+    await show('error')
+    await panel.click('#dismiss')
+    await input.fill('I think the best test is teaching a beginner.')
+    await input.press('Shift+Enter')
+    assert.equal(await input.inputValue(), 'I think the best test is teaching a beginner.\n')
+    await input.press('Enter')
+    await panel.waitForFunction(() => window.calls.length === 1)
+    await show('thinking')
+    await panel.press('#message','Escape')
+    await panel.waitForSelector('#message', {state:'hidden'})
+    const draft = 'Try teaching it to a beginner. An expert can fill in the gaps in your explanation without realizing it. A beginner will ask you how you got from one step to the next.'
+    await finish({draft, action:'draft', note:'The contrast works best when you end on the beginner’s question.', challenge:'Test the beginner claim', angle:'Explore expert blind spots'})
+    await open()
+    await panel.waitForSelector('#insert:enabled')
+    await show('draft')
+    await panel.click('#challenge')
+    await finish({action:'discuss', note:'A good teacher can make a mistake sound convincing. Would the stronger claim be that a beginner’s questions reveal gaps an expert might miss?', challenge:'Test the teaching assumption', angle:'Explore expert blind spots'})
+    await show('discussion')
+    await panel.click('#history')
+    await show('history')
+    await panel.click('#thread button')
+    assert.equal(await panel.innerText('#draft'), draft)
+    await panel.click('#edit')
+    const edited = 'In my experience, the best test is a beginner asking “why?”'
+    await panel.fill('#editor', edited)
+    await show('edit')
+    await panel.press('#editor','Escape')
+    await panel.waitForSelector('#editor', {state:'hidden'})
+    await open()
+    assert.equal(await panel.inputValue('#editor'), edited)
+    await panel.press('#editor','Control+Enter')
+    assert.equal(await panel.innerText('#draft'), edited)
+    assert.equal(await panel.innerText('#version'), '2 / 2')
+    await show('edited')
+    await panel.click('#back')
+    assert.equal(await panel.innerText('#draft'), draft)
+    await show('back')
+    await panel.click('[value="140"]')
+    assert.ok(await panel.isDisabled('#insert'))
+    await show('over')
+    await panel.click('#next')
+    assert.ok(await panel.isEnabled('#insert'))
+    assert.equal(await box.innerText(), '')
+    await panel.click('#edit')
+    await panel.fill('#editor', 'This should not be saved.')
+    await panel.click('#cancelEdit')
+    assert.equal(await panel.innerText('#draft'), edited)
+    await panel.click('#back')
+    await panel.waitForSelector('#excess:visible')
+    await panel.click('[value="280"]')
+    await panel.waitForSelector('#excess', {state:'hidden'})
+    await page.evaluate(() => document.body.style.background = '#15202b')
+    await panel.waitForSelector('html[data-theme=dim]')
+    await show('dim')
+    await page.evaluate(() => document.body.style.background = 'black')
+    await panel.waitForSelector('html[data-theme=dark]')
+    await show('dark')
+    await panel.click('#reset')
+    await show('clear')
+    await panel.click('#clear')
+    await show('dark-welcome')
+    await page.setViewportSize({width:340,height:535})
+    await show('narrow')
+    await panel.click('#picker')
+    await panel.click('#retryModels')
+    await panel.selectOption('#model', 'test')
+    await show('models')
+    await panel.press('#effort', 'Escape')
+    await panel.fill('#message','Give me an example')
+    await panel.click('#send')
+    await finish({action:'draft', draft, note:'What if the listener is an expert?', challenge:'Test the teaching assumption', angle:'Explore expert blind spots'})
+    await panel.click('#challenge')
+    await finish({action:'discuss', note:'What makes an expert a better judge of understanding?', challenge:'Test the teaching assumption', angle:'Explore expert blind spots'})
+    await show('small-draft')
+    await page.setViewportSize({width:320,height:410})
+    await show('compact')
+    await panel.click('[value="25000"]')
+    await input.fill('A longer example\n'.repeat(12))
+    await show('multiline')
+    await input.press('Enter')
+    await finish({action:'draft', draft:draft.repeat(12), note:'Here is another angle.'})
+    await show('long')
+    await panel.click('#edit')
+    await show('small-edit')
+    assert.ok(await panel.evaluate(() => document.querySelector('#saveEdit').getBoundingClientRect().bottom <= innerHeight))
+    await panel.click('#cancelEdit')
+    await panel.click('#history')
+    await show('small-history')
+    await panel.press('#history', 'Escape')
+    assert.ok(await panel.isHidden('#thread'))
+    await panel.fill('#message','Keep this if the request fails')
+    await panel.click('#send')
+    await finish({error:'Could not finish. Please try again.'})
+    await show('small-error')
+    assert.equal(await input.inputValue(),'Keep this if the request fails')
+    assert.ok(await panel.isVisible('#error'))
+    await panel.click('#picker')
+    await panel.click('#logout')
+    await panel.waitForSelector('#login:enabled')
+    assert.equal(await panel.isVisible('#message'),false)
+    assert.deepEqual(errors,[])
+  } finally {
+    await browser.close()
+  }
+})()
+
+
+
