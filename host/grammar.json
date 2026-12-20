@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "draft": { "type": "string" }
+  },
+  "required": ["draft"],
+  "additionalProperties": false
+}

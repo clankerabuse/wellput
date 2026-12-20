@@ -259,11 +259,11 @@ textarea {
 #ideas { display: flex; margin-top: 13px; gap: 9px }
 #ideas button {
   flex: 1 1 0;
-  padding: 8px 9px;
+  padding: 6px 8px;
   font-size: 12.5px;
   color: var(--body);
   font-weight: 550;
-  gap: 7px;
+  gap: 5px;
   border-radius: 11px;
   background: var(--well);
   min-height: 37px;
@@ -272,6 +272,15 @@ textarea {
 }
 #ideas svg { width: 17px; height: 17px; color: var(--blue); stroke-width: 1.9 }
 #ideas button:enabled:hover, #apply:not(.primary):enabled:hover { color: var(--blue); background: var(--hint) }
+#ideas #grammar {
+  flex: 0 0 38px;
+  align-self: center;
+  height: 38px;
+  background: light-dark(#dcf7e9, #153c32);
+  color: light-dark(#086540, #83e8b4);
+}
+#ideas #grammar:enabled:hover { background: light-dark(#c4f1d9, #205141) }
+#ideas #grammar svg { display: block; color: inherit; width: 20px; height: 20px; stroke-width: 2.6 }
 #notice { gap: 8px; color: var(--danger); font-size: 13px; background: var(--danger-bg); border-radius: 11px; padding: 9px 6px 9px 12px; margin-bottom: 12px }
 #error { flex: 1; overflow-wrap: anywhere; max-height: 78px; overflow: auto }
 #dismiss { color: inherit; min-height: 28px; width: 28px }
@@ -326,7 +335,7 @@ dialog .row { gap: 8px }
 .compact #controls { padding-block: 10px 12px }
 .compact #card, .compact #ideas, .compact #insight { margin-top: 9px }
 .compact #message { min-height: 26px; max-height: 65px }
-.compact #ideas button { padding-block: 6px; min-height: 32px }
+.compact #ideas button { min-height: 32px }
 .compact #notice { margin-bottom: 6px; padding-block: 4px }
 .compact #error { max-height: 42px }
 .compact .draftBar { min-height: 32px; padding-top: 6px }
@@ -334,6 +343,7 @@ dialog .row { gap: 8px }
 .compact #draft { margin-block: 5px 8px }
 .compact #models { top: 44px }
 @media (max-width: 380px) {
+  #ideas svg { display: none }
   #length button { padding: 0 8px }
   #content.welcome { background-size: 46% auto }
   .welcome #insight { max-width: 65% }
@@ -345,7 +355,7 @@ dialog .row { gap: 8px }
   #picker { margin-left: 4px; padding-inline: 6px }
   #length button { padding: 0 6px }
   #apply { padding-inline: 4px; font-size: 12px }
-  #ideas button { padding-inline: 6px; gap: 5px }
+  #ideas button { padding-inline: 6px }
   h1 { font-size: 21px }
   #send, #apply.primary { padding-inline: 10px }
   form { padding: 10px }
@@ -354,7 +364,7 @@ dialog .row { gap: 8px }
   #length button { padding: 0 5px }
   .toolbar { flex-wrap: wrap }
   #send { width: 34px; padding: 0 }
-  #send span, header strong, #ideas svg, #copy svg, #insert svg, #apply.primary svg { display: none }
+  #send span, header strong, #copy svg, #insert svg, #apply.primary svg { display: none }
   #content.welcome { background: none }
   .welcome #insight { max-width: none }
   .draftBar { padding-inline: 8px; gap: 3px }

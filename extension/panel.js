@@ -342,10 +342,10 @@ function inspectReply(includeText,requireFocus=false){
   const handle=card?.querySelector('[data-testid="User-Name"]')?.innerText.match(/@\w+/)?.[0]
   const result={id,author:handle||(name==='i'||name==='i/web'?'this post':'@'+name)}
   if(!includeText)return result
-  if(!card||card.querySelector('[data-testid="tweet-text-show-more-link"]'))return result
-  result.text=card.querySelector('[data-testid="tweetText"]')?.innerText.trim()
   const box=active?.box||boxes.find(b=>root.contains(b))
   result.notes=box?.innerText.trim()||''
+  if(includeText==='reply'||!card||card.querySelector('[data-testid="tweet-text-show-more-link"]'))return result
+  result.text=card.querySelector('[data-testid="tweetText"]')?.innerText.trim()
   return result
 }
 async function inspect(includeText=false){
@@ -567,6 +567,7 @@ $('message').onkeydown = e => {
 }
 $('apply').onclick = () => send('draft', !$('excess').hidden
   ? 'Shorten the selected draft to fit.' : 'Write my reply around the specific new point we just worked out.')
+$('grammar').onclick = () => send('grammar')
 form.onsubmit = e => {
   e.preventDefault()
   if (form.classList.contains('oneAction')) $('apply').click()
@@ -581,32 +582,43 @@ async function send(mode='auto',request=''){
   try{
     const page=await inspect()
     if(page?.key!==key)throw Error('The reply target changed. Check the new post and send again.')
-    const snapshot=await inspect(true)
+    const grammar=mode==='grammar'
+    const message=state.message.trim()
+    const panelText=message||current()?.draft
+    const snapshot=grammar && panelText ? page : await inspect(grammar ? 'reply' : true)
     if(snapshot?.key!==key)throw Error('The reply target changed.')
-    if(!snapshot.text)throw Error('Open the full post on X and expand its text before replying.')
     const original=snapshot.notes
-    const instruction=[state.message.trim(),request].filter(Boolean).join('\n')
-    if(!original&&!instruction&&!current()&&!state.turns.length)throw Error('Add your thoughts in X’s reply box or here first.')
-    const source={author:snapshot.author,text:snapshot.text}
-    const history=state.turns.slice(-16).map(({user,assistant,action,replyNotes})=>({user,assistant,action,replyNotes}))
-    if(!instruction)mode='draft'
+    let payload, user
+    if(grammar){
+      const draft=panelText||original
+      if(!draft)throw Error('Add text here or in X’s reply box to check grammar.')
+      payload={mode,draft}
+      user=[message,'Check grammar and spelling'].filter(Boolean).join('\n\n')
+    }else{
+      if(!snapshot.text)throw Error('Open the full post on X and expand its text before replying.')
+      const instruction=[message,request].filter(Boolean).join('\n')
+      if(!original&&!instruction&&!current()&&!state.turns.length)throw Error('Add your thoughts in X’s reply box or here first.')
+      const source={author:snapshot.author,text:snapshot.text}
+      const history=state.turns.slice(-16).map(({user,assistant,action,replyNotes})=>({user,assistant,action,replyNotes}))
+      if(!instruction)mode='draft'
+      payload={original,source,draft:current()?.draft,instruction,history,mode,limit:state.limit}
+      user=instruction||'Draft my reply'
+    }
     await ready
-    const choice=preference()
     const result=await chrome.runtime.sendNativeMessage('local.wellput.writer',{
-      original,source,draft:current()?.draft,instruction,history,mode,limit:state.limit,...choice
+      ...payload,...preference()
     }).catch(()=>{throw Error('Couldn’t reach Codex. Run setup.ps1 and reload Wellput.')})
     if(result.error) {
       if(result.signedIn===false || result.error.includes('Codex could not finish')) await authenticate('status')
       throw Error(result.error)
     }
-    const user=instruction||'Draft my reply'
-    const ideas={challenge:result.challenge,angle:result.angle}
+    const ideas=grammar ? {} : {challenge:result.challenge,angle:result.angle}
     const turn={user,assistant:result.note,action:result.action,...ideas}
-    delete state.applied
-    if(original&&original!==state.lastNotes){
-      turn.replyNotes=original.slice(0,4000)
+    if(original!==undefined){
+      delete state.applied
+      if(original&&original!==state.lastNotes)turn.replyNotes=original.slice(0,4000)
+      state.lastNotes=original
     }
-    state.lastNotes=original
     state.turns=[...state.turns,turn].slice(-40)
     if (result.draft && result.draft !== current()?.draft) {
       addVersion({draft:result.draft, note:result.note, ...ideas})

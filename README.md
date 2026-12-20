@@ -14,6 +14,8 @@ Drag the header to move Wellput. The panel follows X’s light, dim or dark appe
 
 ## Write a reply
 
+For a quick proofread, click the green check mark labeled **grammar/spelling** on hover. It checks the text in Wellput’s message field. If the field is empty, it checks the selected draft or, if there’s no draft, the connected X reply box. It corrects grammar, spelling, punctuation and capitalization while preserving your point, tone and intentional slang. Review the result before you **Apply** it. If it’s over the limit, you decide whether to shorten it.
+
 1. Type your thoughts in X’s reply box and choose **Draft reply**, or write directly in Wellput and press **Enter**. A question starts a discussion. A request for wording produces a draft.
 2. Choose **Short** (140), **Medium** (280) or **Max** (25,000) to set the character limit. The meter updates immediately. If a shorter limit puts your draft over, choose **Shorten**, edit it, or raise the limit.
 3. To explore the idea, click either suggestion below the message field. Wellput sends the suggestion along with your message and leaves your draft intact. Suggestions adapt to your wording and previous exchanges. Choose **Draft this** to turn the discussion into a reply.
@@ -32,7 +34,7 @@ Click **Default** beside Wellput to choose a model. Default lets Codex choose th
 
 ## Privacy and limits
 
-On send, Wellput reads the parent post’s visible text and your reply composer, then shares them with Codex along with the author handle, selected draft and the last 16 exchanges, including earlier composer notes. This uses your Codex account and usage allowance. Wellput does not read media or the full thread. If Wellput cannot identify the target, open the specific post directly and expand its text.
+The grammar check sends only the text being checked to Codex. For drafting and discussion, Wellput shares the parent post’s visible text, your reply composer, the author handle, the selected draft and the last 16 exchanges, including earlier composer notes. This uses your Codex account and usage allowance. Wellput does not read media or the full thread. If Wellput cannot identify the target, open the specific post directly and expand its text.
 
 Chrome session storage keeps up to 12 revisions, 40 exchanges, your unsent message and an in-progress manual edit per post per tab. Returning to a post in that tab restores your drafts. Use **Start fresh** to clear the current post’s history. Closing the tab clears its saved drafts. Keep the tab open during generation. The local helper runs ephemeral read-only Codex sessions. No API key is stored by Wellput.
 
