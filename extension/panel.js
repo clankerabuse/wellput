@@ -286,13 +286,15 @@ function render() {
   $('next').disabled = busy || state.index >= state.versions.length - 1
   $('edit').disabled = busy || !v
   $('copy').disabled = !v
-  $('insert').disabled = applying || busy || !v || over || !context
-  $('insert').title = over ? 'Shorten the draft or raise the limit first' : 'Put this draft in the X reply box for review'
+  $('insert').disabled = applying || busy || !v || over || !context?.canInsert
+  $('insert').title = !context?.canInsert ? 'Focus the X reply box to apply this draft' :
+    over ? 'Shorten the draft or raise the limit first' : 'Put this draft in the X reply box for review'
 
   // A previous revision should show its own note, even after a later rewrite.
   const otherRevision = v && last?.versionId && last.versionId !== v.id
   const insight = busy ? (welcome ? 'You can minimize Wellput while you wait.' : 'Thinking it through…') :
-    !context ? 'Open a post on X and focus its reply box to start writing.' :
+    !context ? 'Open a post on X to start writing.' :
+    welcome && floating && !context.canInsert ? 'Add your thoughts here to draft a reply.' :
     welcome ? 'Add your thoughts here or use what you’ve typed on X.' :
     otherRevision ? v.note : last?.assistant || v?.note
   $('insight').hidden = edit || (!busy && history) || !insight
@@ -320,13 +322,14 @@ function render() {
 }
 
 // Runs in the current X tab. Only collect text on explicit user action.
-function inspectReply(includeText,requireFocus=false){
+function inspectReply(includeText,floating=false){
   const status=path=>path.match(/^\/(\w+|i\/web)\/status\/(\d+)(?:\/|$)/)
   const visible=el=>el.getClientRects().length>0
-  const boxes=[...document.querySelectorAll('[data-testid^="tweetTextarea_"][contenteditable="true"],[data-testid^="tweetTextarea_"] [contenteditable="true"]')].filter(visible)
-  const active=requireFocus?globalThis.wellputComposer?.():null
-  if(requireFocus&&!active)return null
-  const dialog=(active?.box||boxes.find(b=>b.closest('[role="dialog"]')))?.closest('[role="dialog"]')
+  const boxes=floating?[]:[...document.querySelectorAll('[data-testid^="tweetTextarea_"][contenteditable="true"],[data-testid^="tweetTextarea_"] [contenteditable="true"]')].filter(visible)
+  const active=floating?globalThis.wellputComposer?.():null
+  // Without a tracked composer, use the URL and leave unrelated editors alone.
+  const box=floating?active?.box:boxes.find(b=>b.closest('[role="dialog"]'))||boxes[0]
+  const dialog=box?.closest('[role="dialog"]')
   const root=dialog||document
   const cards=[...root.querySelectorAll('article')].filter(visible)
   const permalink=card=>{
@@ -340,9 +343,8 @@ function inspectReply(includeText,requireFocus=false){
   if(active&&id!==active.target)return null
   const card=cards.find(c=>permalink(c)?.[2]===id)
   const handle=card?.querySelector('[data-testid="User-Name"]')?.innerText.match(/@\w+/)?.[0]
-  const result={id,author:handle||(name==='i'||name==='i/web'?'this post':'@'+name)}
+  const result={id,author:handle||(name==='i'||name==='i/web'?'this post':'@'+name),canInsert:!!active}
   if(!includeText)return result
-  const box=active?.box||boxes.find(b=>root.contains(b))
   result.notes=box?.innerText.trim()||''
   if(includeText==='reply'||!card||card.querySelector('[data-testid="tweet-text-show-more-link"]'))return result
   result.text=card.querySelector('[data-testid="tweetText"]')?.innerText.trim()
@@ -360,7 +362,7 @@ async function load() {
   const token = ++epoch
   const next = await inspect().catch(() => null)
   const nextKey = next?.key || ''
-  if (token !== epoch || busy || (nextKey === key && next?.author === context?.author)) return
+  if (token !== epoch || busy || (nextKey === key && next?.author === context?.author && next?.canInsert === context?.canInsert)) return
   const saved = nextKey && (await chrome.storage.session.get(nextKey))[nextKey]
   if (token !== epoch || busy) return
   key = nextKey
@@ -374,7 +376,7 @@ async function load() {
   render()
   if (floating) {
     sizeFrame()
-    focusInput()
+    if (document.hasFocus()) focusInput()
   }
 }
 chrome.tabs.onActivated.addListener(load)
@@ -390,7 +392,7 @@ if (floating) window.addEventListener('message', async e => {
     suspended = false
     await load()
     sizeFrame()
-    focusInput()
+    if (document.hasFocus()) focusInput()
   } else {
     const root = document.documentElement
     if (['light', 'dim', 'dark', 'auto'].includes(e.data?.theme)) root.dataset.theme = e.data.theme

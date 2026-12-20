@@ -24,10 +24,20 @@
     iframe {
       border-radius:22px;
       box-shadow:0 0 0 1px light-dark(#1b27521e,#ffffff26),0 16px 60px -8px #0b163d38,0 4px 14px #10193912;
-      background:Canvas; opacity:0;
+      background:Canvas; opacity:0; transform:scale(.84);
+      transition:opacity .14s ease-in, transform .18s cubic-bezier(.45,0,.8,.4), display .18s allow-discrete;
     }
-    iframe.loaded { opacity:1 }
-    @media (prefers-reduced-motion: reduce) { button, button::after { transition:none; animation:none !important } }
+    iframe[hidden] { pointer-events:none }
+    iframe.loaded:not([hidden]) {
+      opacity:1; transform:scale(1);
+      transition:opacity .14s ease-out, transform .34s cubic-bezier(.2,1.5,.35,1);
+    }
+    @starting-style {
+      iframe.loaded:not([hidden]) { opacity:0; transform:scale(.84) }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button, button::after, iframe { transition:none !important; animation:none !important }
+    }
   </style>
   <button hidden aria-label="Open Wellput" title="Write with Wellput (Alt+X)" aria-expanded="false" aria-keyshortcuts="Alt+X">
     <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -44,10 +54,10 @@
   let frame, connected = false, open = false, position, anchor, contentHeight = 403, box, target, theme
   let busyTarget, readyTarget
   const selector='[data-testid^="tweetTextarea_"][contenteditable="true"],[data-testid^="tweetTextarea_"] [contenteditable="true"]'
+  const status=path=>path?.match(/^\/(?:\w+|i\/web)\/status\/(\d+)(?:\/|$)/)?.[1]
   function replyId(editor){
     if(!editor?.isConnected||!editor.matches(selector)||!editor.getClientRects().length)return
     const dialog=editor.closest('[role="dialog"]')
-    const status=path=>path?.match(/^\/(?:\w+|i\/web)\/status\/(\d+)(?:\/|$)/)?.[1]
     if(!dialog)return status(location.pathname)
     return [...dialog.querySelectorAll('article')].filter(a=>a.getClientRects().length).map(a=>{
       const link=a.querySelector('a[href*="/status/"] time')?.closest('a')||a.querySelector('a[href*="/status/"]')
@@ -55,7 +65,7 @@
     }).filter(Boolean).at(-1)
   }
   // Shared only with the extension's isolated scripts in this tab.
-  globalThis.wellputComposer=()=>open&&target&&replyId(box)===target?{box,target}:null
+  globalThis.wellputComposer=()=>open&&box&&target&&replyId(box)===target?{box,target}:null
   function dismiss() {
     if (open) {
       open = false
@@ -70,6 +80,11 @@
     if (el === mount) return
     const editor = el?.closest?.(selector)
     const id = replyId(editor)
+    if (open && (!id || id === target)) {
+      // A shortcut can open the panel before the reply editor has focus.
+      if (id) box = editor
+      return layout()
+    }
     if (!id) return dismiss()
     if (editor !== box || target !== id) {
       dismiss()
@@ -81,28 +96,29 @@
   }
   document.addEventListener('focusin', e => track(e.target), true)
   document.addEventListener('pointerdown', e => {
-    if (e.target !== mount && !box?.contains(e.target)) dismiss()
+    if (!open && e.target !== mount && !box?.contains(e.target)) dismiss()
   }, true)
   const editorFocused = () => document.hasFocus() && box?.contains(document.activeElement)
   document.addEventListener('focusout', () => {
     button.hidden = true
     requestAnimationFrame(() => {
-      if (open && document.activeElement === mount) return
+      if (open) return
       if (!editorFocused()) dismiss()
       else layout()
     })
   }, true)
   window.addEventListener('blur', () => { button.hidden = true })
   window.addEventListener('focus', () => track(document.activeElement))
+  window.addEventListener('popstate', () => track(document.activeElement))
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) dismiss()
     else track(document.activeElement)
   })
   document.addEventListener('keydown', e => {
-    if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyX' && !e.isComposing && editorFocused()) {
-      e.preventDefault()
-      if (!e.repeat) toggle()
-    }
+    if (!e.altKey || e.ctrlKey || e.shiftKey || e.code !== 'KeyX' || e.isComposing) return
+    if (!editorFocused() && (!status(location.pathname) || e.target.closest('input,textarea,[contenteditable],[role="dialog"]'))) return
+    e.preventDefault()
+    if (!e.repeat) toggle()
   }, true)
   button.onmousedown = e => e.preventDefault()
 
@@ -127,20 +143,23 @@
   const clamp = (x, max) => Math.max(10, Math.min(x, max-10))
   function layout() {
     if (!chrome.runtime?.id) { mount.remove(); clearInterval(timer); return }
-    if (!box || replyId(box) !== target) return dismiss()
+    if (!target || (box ? replyId(box) : status(location.pathname)) !== target) return dismiss()
     if (open) {
       const width = Math.min(innerWidth-20, 410)
       const height = Math.min(innerHeight-20, contentHeight)
-      const left = anchor.right + 12
-      position ??= {
-        x: left + width < innerWidth ? left : anchor.left > width+20 ? anchor.left-width-12 : innerWidth-width-16,
-        y: anchor.top - height/2
+      if (!position) {
+        const left = anchor.right + 12
+        position = {
+          x: left + width < innerWidth ? left : anchor.left > width+20 ? anchor.left-width-12 : innerWidth-width-16,
+          y: anchor.top - height/2
+        }
       }
       position.x = clamp(position.x, innerWidth-width)
       position.y = clamp(position.y, innerHeight-height)
       Object.assign(frame.style, {width:width+'px', height:height+'px', left:position.x+'px', top:position.y+'px'})
       return
     }
+    if (!box) return dismiss()
     anchor = box.getBoundingClientRect()
     button.hidden = !editorFocused() || anchor.bottom < 36 || anchor.top > innerHeight-36 || anchor.right < 0 || anchor.left > innerWidth
     if (button.hidden) return
@@ -166,7 +185,12 @@
     button.style.top = clamp(best[1], innerHeight-36)+'px'
   }
   function toggle() {
-    if (!box || replyId(box) !== target || (!open && !editorFocused())) return dismiss()
+    if (!open && (!editorFocused() || replyId(box) !== target)) {
+      dismiss()
+      target = status(location.pathname)
+      if (!target) return
+      position = {x:innerWidth-426, y:64}
+    }
     if (!frame) {
       frame = document.createElement('iframe')
       frame.title = 'Wellput writing assistant'
@@ -179,16 +203,17 @@
       }
       root.append(frame)
     }
+    // Restore focus before hiding the frame can move it to the page body.
+    if (open) box?.focus({preventScroll:true})
     open = !open
     frame.hidden = !open
     button.hidden = open
     button.setAttribute('aria-expanded', String(open))
-    if (!open) {
-      post('wellput-sleep')
-      box.focus({preventScroll:true})
-    }
+    if (!open) post('wellput-sleep')
     layout()
     if (open) {
+      frame.style.transformOrigin = !box ? 'right top' :
+        position.x >= anchor.right ? 'left center' : 'right center'
       if (readyTarget === target) readyTarget = undefined
       theme = undefined
       syncTheme()
@@ -243,7 +268,7 @@
   document.addEventListener('scroll',()=>{if(!open)schedule()},{capture:true,passive:true})
   const timer = setInterval(() => {
     if (document.hidden) return
-    if (box) syncTheme()
+    if (target) syncTheme()
     layout()
   }, 600)
   track(document.activeElement)

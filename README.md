@@ -8,9 +8,9 @@ Wellput helps you turn rough thoughts into clear replies on X. It runs in Chrome
 
 For a first install, run `./setup.ps1` in PowerShell from this folder. To pick up an update, **reload Wellput** in `chrome://extensions` and refresh the X tab. For a new installation, enable **Developer mode**, choose **Load unpacked**, and select the **extension** folder beside this file. See [Maintenance](#maintenance) for registering the helper.
 
-Focus an X reply box and click the blue paper plane, press **Alt+X**, or use the pinned toolbar icon. Search, private messages and unrelated inputs do not activate Wellput. Check **Replying to @handle** before sending. Wellput uses the post in the current URL unless you open a reply dialog with an identifiable parent post.
+On an X post, press **Alt+X** or click the pinned toolbar icon to draft from the post URL. To include notes from X or apply a draft, focus the reply box and open Wellput with the blue paper plane or **Alt+X**. A focused reply dialog with an identifiable parent post takes priority over the URL. Check **Replying to @handle** before sending.
 
-Drag the header to move Wellput. The panel follows X’s light, dim or dark appearance. Click the minus button to minimize it, even while it’s working. A spinning ring on the paper plane indicates work in progress. A dot means there’s an update. Keep the tab open until the request finishes.
+Wellput stays open while you type in X’s reply box. If you opened it from the post first, click the reply box to connect it. Drag the header to move Wellput. Click the minus button to minimize it, even while it’s working. A spinning ring on the paper plane indicates work in progress. A dot means there’s an update. Keep the tab open until the request finishes.
 
 ## Write a reply
 
@@ -26,7 +26,7 @@ Click **Default** beside Wellput to choose a model. Default lets Codex choose th
 
 | Shortcut | Action |
 | --- | --- |
-| Alt+X | Open Wellput from a reply box or minimize the panel |
+| Alt+X | Open Wellput on a post or from a reply box, or minimize the panel |
 | Enter | Send your message or use the displayed draft action |
 | Shift+Enter | Insert a line break in a message |
 | Ctrl+Enter | Save a manual draft edit |

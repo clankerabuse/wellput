@@ -119,7 +119,8 @@ header strong { font-size: 20px; font-weight: 700; letter-spacing: -.85px }
 #modelName, #target { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 #picker:hover, #history[aria-expanded=true],
 body:has(#models:popover-open) #picker { background: var(--hint); color: var(--blue) }
-#collapse { position: relative; margin-left: 10px }
+#collapse { position: relative; margin-left: 10px; border-radius: 50%; background: var(--well); color: var(--ink) }
+#collapse:hover { background: var(--hint); color: var(--blue) }
 #collapse::before { content: ""; position: absolute; background: var(--line); height: 18px; width: 1px; left: -7px }
 #collapse svg { width: 21px; height: 21px }
 
