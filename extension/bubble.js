@@ -55,17 +55,36 @@
   let busyTarget, readyTarget
   const selector='[data-testid^="tweetTextarea_"][contenteditable="true"],[data-testid^="tweetTextarea_"] [contenteditable="true"]'
   const status=path=>path?.match(/^\/(?:\w+|i\/web)\/status\/(\d+)(?:\/|$)/)?.[1]
-  function replyId(editor){
+  const sessions = new WeakMap()
+  function sessionId(el) {
+    if (!sessions.has(el)) sessions.set(el, crypto.randomUUID())
+    return sessions.get(el)
+  }
+  function composer(editor){
     if(!editor?.isConnected||!editor.matches(selector)||!editor.getClientRects().length)return
     const dialog=editor.closest('[role="dialog"]')
-    if(!dialog)return status(location.pathname)
-    return [...dialog.querySelectorAll('article')].filter(a=>a.getClientRects().length).map(a=>{
+    const pageId = !dialog && status(location.pathname)
+    if (pageId) return {target:pageId}
+    // Replies show the parent above the editor. Quote previews sit below it
+    // and sometimes have no permalink. Never use articles from the home feed.
+    const scope = dialog || editor.closest('[data-testid="tweetComposer"]') ||
+      (location.pathname.startsWith('/compose/') && editor.closest('main'))
+    const cards = scope ? [...scope.querySelectorAll('article, [data-testid="quoteTweet"], [role="link"]:has([data-testid="tweetText"])')]
+      .filter(card => card.getClientRects().length && !card.contains(editor)) : []
+    const permalink = a => {
       const link=a.querySelector('a[href*="/status/"] time')?.closest('a')||a.querySelector('a[href*="/status/"]')
       return status(link?.pathname)
-    }).filter(Boolean).at(-1)
+    }
+    const quote = cards.find(card => editor.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)
+    if (quote) return {kind:'quote',card:quote,target:'quote:'+sessionId(editor)+':'+(permalink(quote)||sessionId(quote))}
+    const parent = cards.filter(card => card.matches('article')).map(permalink).filter(Boolean).at(-1)
+    return parent ? {target:parent} : {kind:'post',target:'post:'+sessionId(editor)}
   }
   // Shared only with the extension's isolated scripts in this tab.
-  globalThis.wellputComposer=()=>open&&box&&target&&replyId(box)===target?{box,target}:null
+  globalThis.wellputComposer=()=>{
+    const current = open && box && composer(box)
+    return current && current.target === target ? {box,...current} : null
+  }
   function dismiss() {
     if (open) {
       open = false
@@ -79,7 +98,7 @@
   function track(el) {
     if (el === mount) return
     const editor = el?.closest?.(selector)
-    const id = replyId(editor)
+    const id = composer(editor)?.target
     if (open && (!id || id === target)) {
       // A shortcut can open the panel before the reply editor has focus.
       if (id) box = editor
@@ -143,7 +162,7 @@
   const clamp = (x, max) => Math.max(10, Math.min(x, max-10))
   function layout() {
     if (!chrome.runtime?.id) { mount.remove(); clearInterval(timer); return }
-    if (!target || (box ? replyId(box) : status(location.pathname)) !== target) return dismiss()
+    if (!target || (box ? composer(box)?.target : status(location.pathname)) !== target) return dismiss()
     if (open) {
       const width = Math.min(innerWidth-20, 410)
       const height = Math.min(innerHeight-20, contentHeight)
@@ -185,7 +204,7 @@
     button.style.top = clamp(best[1], innerHeight-36)+'px'
   }
   function toggle() {
-    if (!open && (!editorFocused() || replyId(box) !== target)) {
+    if (!open && (!editorFocused() || composer(box)?.target !== target)) {
       dismiss()
       target = status(location.pathname)
       if (!target) return
@@ -269,7 +288,8 @@
   const timer = setInterval(() => {
     if (document.hidden) return
     if (target) syncTheme()
-    layout()
+    if (!open && editorFocused()) track(box)
+    else layout()
   }, 600)
   track(document.activeElement)
 })()

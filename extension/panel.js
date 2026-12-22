@@ -242,12 +242,12 @@ function renderCount() {
 }
 function renderComposer() {
   const hasText = !!state.message.trim()
-  const label = hasText ? 'Send' : current() ? 'Redraft' : 'Draft reply'
+  const label = hasText ? 'Send' : current() ? 'Redraft' : context?.kind ? 'Draft post' : 'Draft reply'
   form.classList.toggle('oneAction', !busy && !hasText && !$('apply').hidden)
   $('apply').classList.toggle('primary', form.classList.contains('oneAction'))
   $('send').firstElementChild.textContent = label
   $('send').title = busy ? 'Waiting for Wellput' : !hasText && !current() && !state.turns.length
-    ? 'Draft from your X reply box (Enter)' : label + ' (Enter)'
+    ? 'Draft from your X composer (Enter)' : label + ' (Enter)'
   $('send').setAttribute('aria-label', $('send').title)
   renderIdeas()
 }
@@ -261,10 +261,11 @@ function render() {
   document.body.classList.toggle('busy', busy)
   $('content').classList.toggle('welcome', welcome)
   $('target').replaceChildren('No post selected')
-  if (context) {
+  if (context?.kind === 'post') $('target').replaceChildren('New post')
+  else if (context) {
     const author = document.createElement('b')
     author.textContent = context.author
-    $('target').replaceChildren('Replying to ', author)
+    $('target').replaceChildren(context.kind === 'quote' ? 'Quoting ' : 'Replying to ', author)
   }
   $('history').hidden = !last || edit
   $('logout').disabled = busy
@@ -287,8 +288,8 @@ function render() {
   $('edit').disabled = busy || !v
   $('copy').disabled = !v
   $('insert').disabled = applying || busy || !v || over || !context?.canInsert
-  $('insert').title = !context?.canInsert ? 'Focus the X reply box to apply this draft' :
-    over ? 'Shorten the draft or raise the limit first' : 'Put this draft in the X reply box for review'
+  $('insert').title = !context?.canInsert ? 'Focus the X composer to apply this draft' :
+    over ? 'Shorten the draft or raise the limit first' : 'Put this draft in the X composer for review'
 
   // A previous revision should show its own note, even after a later rewrite.
   const otherRevision = v && last?.versionId && last.versionId !== v.id
@@ -311,7 +312,7 @@ function render() {
   }
   $('apply').hidden = !over && (otherRevision || last?.action !== 'discuss')
   $('apply').firstElementChild.textContent = over ? 'Shorten' : 'Draft this'
-  $('apply').title = over ? 'Shorten the selected draft to fit' : 'Write a reply based on our discussion'
+  $('apply').title = over ? 'Shorten the selected draft to fit' : 'Write a draft based on our discussion'
   $('ideas').hidden = !context
   $('message').placeholder = last ? 'Ask for an edit or talk it through…' : 'Type an idea or ask a question…'
   $('message').value = state.message
@@ -329,6 +330,15 @@ function inspectReply(includeText,floating=false){
   const active=floating?globalThis.wellputComposer?.():null
   // Without a tracked composer, use the URL and leave unrelated editors alone.
   const box=floating?active?.box:boxes.find(b=>b.closest('[role="dialog"]'))||boxes[0]
+  if (active?.kind) {
+    const {kind, card, target:id} = active
+    const author = card?.querySelector('[data-testid="User-Name"]')?.innerText.match(/@\w+/)?.[0]
+      || card?.querySelector('a[href*="/status/"]')?.pathname.match(/^\/(\w+)\/status/)?.[1]?.replace(/^/, '@')
+    const result = {id, kind, canInsert:true, author:kind === 'quote' ? author || 'this post' : ''}
+    if (includeText) result.notes = box.innerText.trim()
+    if (includeText === true && card) result.text = card.querySelector('[data-testid="tweetText"]')?.innerText.trim()
+    return result
+  }
   const dialog=box?.closest('[role="dialog"]')
   const root=dialog||document
   const cards=[...root.querySelectorAll('article')].filter(visible)
@@ -479,7 +489,7 @@ $('clear').onclick = () => {
 // Run in the same isolated world as bubble.js. No page messages or system clipboard.
 async function fillReply(id,draft,expected){
   const active=globalThis.wellputComposer?.()
-  const changed={error:'The reply target changed. Reopen Wellput in the right reply box.'}
+  const changed={error:'The composer changed. Reopen Wellput in the right composer.'}
   if(!active||active.target!==id)return changed
   const {box}=active
   const read=()=>box.innerText.replace(/\r\n?/g,'\n').trim()
@@ -502,7 +512,7 @@ async function fillReply(id,draft,expected){
   if(unhandled&&read()===before&&document.activeElement===box)
     document.execCommand('insertText',false,draft)
   await new Promise(resolve=>setTimeout(resolve,120))
-  return box.isConnected&&read()===draft?{ok:true}:{error:'Couldn’t verify the reply. Check X’s text box or use Copy.'}
+  return box.isConnected&&read()===draft?{ok:true}:{error:'Couldn’t verify the draft. Check X’s text box or use Copy.'}
 }
 async function applyDraft(expected) {
   if (busy || applying || !context || !current() || editing()) return
@@ -524,7 +534,7 @@ async function applyDraft(expected) {
       $('replaceDialog').showModal()
       return
     }
-    if (!result?.ok) throw Error(result?.error || 'Couldn’t fill this reply. Try Copy.')
+    if (!result?.ok) throw Error(result?.error || 'Couldn’t insert this draft. Try Copy.')
     state.applied = version.draft
     await save()
     minimize()
@@ -568,7 +578,7 @@ $('message').onkeydown = e => {
   }
 }
 $('apply').onclick = () => send('draft', !$('excess').hidden
-  ? 'Shorten the selected draft to fit.' : 'Write my reply around the specific new point we just worked out.')
+  ? 'Shorten the selected draft to fit.' : 'Write my draft around the specific new point we just worked out.')
 $('grammar').onclick = () => send('grammar')
 form.onsubmit = e => {
   e.preventDefault()
@@ -583,28 +593,28 @@ async function send(mode='auto',request=''){
   if(floating)parent.postMessage('wellput-busy','*')
   try{
     const page=await inspect()
-    if(page?.key!==key)throw Error('The reply target changed. Check the new post and send again.')
+    if(page?.key!==key)throw Error('The composer changed. Check the new post and send again.')
     const grammar=mode==='grammar'
     const message=state.message.trim()
     const panelText=message||current()?.draft
     const snapshot=grammar && panelText ? page : await inspect(grammar ? 'reply' : true)
-    if(snapshot?.key!==key)throw Error('The reply target changed.')
+    if(snapshot?.key!==key)throw Error('The composer changed.')
     const original=snapshot.notes
     let payload, user
     if(grammar){
       const draft=panelText||original
-      if(!draft)throw Error('Add text here or in X’s reply box to check grammar.')
+      if(!draft)throw Error('Add text here or in X’s composer to check grammar.')
       payload={mode,draft}
       user=[message,'Check grammar and spelling'].filter(Boolean).join('\n\n')
     }else{
-      if(!snapshot.text)throw Error('Open the full post on X and expand its text before replying.')
+      if(!snapshot.kind&&!snapshot.text)throw Error('Open the full post on X and expand its text before replying.')
       const instruction=[message,request].filter(Boolean).join('\n')
-      if(!original&&!instruction&&!current()&&!state.turns.length)throw Error('Add your thoughts in X’s reply box or here first.')
-      const source={author:snapshot.author,text:snapshot.text}
+      if(!original&&!instruction&&!current()&&!state.turns.length)throw Error('Add your thoughts in X’s composer or here first.')
+      const source=snapshot.kind === 'post' ? undefined : {author:snapshot.author,text:snapshot.text}
       const history=state.turns.slice(-16).map(({user,assistant,action,replyNotes})=>({user,assistant,action,replyNotes}))
       if(!instruction)mode='draft'
-      payload={original,source,draft:current()?.draft,instruction,history,mode,limit:state.limit}
-      user=instruction||'Draft my reply'
+      payload={original,kind:snapshot.kind,source,draft:current()?.draft,instruction,history,mode,limit:state.limit}
+      user=instruction||(snapshot.kind ? 'Draft my post' : 'Draft my reply')
     }
     await ready
     const result=await chrome.runtime.sendNativeMessage('local.wellput.writer',{

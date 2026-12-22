@@ -29,7 +29,7 @@
 
   <section id="account" aria-labelledby="welcomeTitle">
     <h1 id="welcomeTitle">Connect Wellput to ChatGPT</h1>
-    <p>Use your Codex allowance to write replies. When you send a request, Wellput shares the post, your notes and draft, and recent conversation with Codex.</p>
+    <p>Use your Codex allowance to write posts and replies. When you send a request, Wellput shares the post, your notes and draft, and recent conversation with Codex.</p>
     <button id="login" disabled>Sign in with ChatGPT <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
     <p id="authStatus" role="status">Checking your sign-in…</p>
     <small>Only Wellput signs in. Your desktop Codex session stays separate.</small>
@@ -71,7 +71,7 @@
             <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 4a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2"/></svg>
             <span>Copy</span>
           </button>
-          <button id="insert" class="primary" title="Put this draft in the X reply box for review" disabled>
+          <button id="insert" class="primary" title="Put this draft in the X composer for review" disabled>
             <svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg>Apply
           </button>
         </footer>
@@ -157,7 +157,7 @@
   </dialog>
   <dialog id="replaceDialog" aria-labelledby="replaceTitle" aria-describedby="replaceDetail">
     <h2 id="replaceTitle">Replace your edits?</h2>
-    <p id="replaceDetail">Your reply on X has changed. Applying this draft will replace what’s in the reply box.</p>
+    <p id="replaceDetail">Your text on X has changed. Applying this draft will replace what’s in the composer.</p>
     <div class="row"><span class="spacer"></span><button id="keep">Keep edits</button><button id="replace" class="primary">Replace</button></div>
   </dialog>
   <script src="count.js"></script>
