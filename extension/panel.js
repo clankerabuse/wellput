@@ -1,5 +1,10 @@
 const $ = id => document.getElementById(id)
 const floating = window !== parent
+const parentOrigin = floating ? location.ancestorOrigins[0] : null
+const trustedParent = ['https://x.com','https://www.x.com'].includes(parentOrigin)
+function notifyParent(data) {
+  if (trustedParent) parent.postMessage(data, parentOrigin)
+}
 const owner = floating ? chrome.runtime.sendMessage('owner') : null
 const main = document.querySelector('main')
 const header = document.querySelector('header')
@@ -21,7 +26,7 @@ function focusInput() {
   }
 }
 function minimize() {
-  if (floating) parent.postMessage('collapse', '*')
+  if (floating) notifyParent('collapse')
 }
 $('collapse').hidden = !floating
 function sizeFrame() {
@@ -30,7 +35,7 @@ function sizeFrame() {
   const content = [header, $('account'), $('content'), $('controls')].reduce((sum, el) => sum + el.getBoundingClientRect().height, 0)
   // The model menu can be taller than the entire empty composer.
   const height = Math.max(content, $('models').getBoundingClientRect().bottom + 12)
-  parent.postMessage({height:Math.ceil(height), target:context?.id}, '*')
+  notifyParent({height:Math.ceil(height), target:context?.id})
 }
 if (floating) {
   document.documentElement.classList.add('floating')
@@ -38,7 +43,7 @@ if (floating) {
   $('collapse').onclick = minimize
   header.onpointerdown = e => {
     if (e.button || e.target.closest('button')) return
-    parent.postMessage({drag:{x:e.screenX, y:e.screenY}}, '*')
+    notifyParent({drag:{x:e.screenX, y:e.screenY}})
   }
   // Measure the contents, not the constrained scrollport. This lets the frame
   // shrink again after a long answer, even when the host window is small.
@@ -461,7 +466,7 @@ async function load() {
 }
 chrome.tabs.onActivated.addListener(load)
 if (floating) window.addEventListener('message', async e => {
-  if (e.source !== parent) return
+  if (!trustedParent || e.origin !== parentOrigin || e.source !== parent) return
   if (e.data === 'wellput-sleep') {
     suspended = true
     epoch++
@@ -722,7 +727,7 @@ async function send(mode='auto',request=''){
   showError()
   busy=true
   render()
-  if(floating)parent.postMessage('wellput-busy','*')
+  if(floating)notifyParent('wellput-busy')
   try{
     const grammar=mode==='grammar'
     const message=state.message.trim()
@@ -800,7 +805,7 @@ async function send(mode='auto',request=''){
     $('usageError').hidden=!err.usage
   } finally {
     busy = false
-    if (floating) parent.postMessage('wellput-done', '*')
+    if (floating) notifyParent('wellput-done')
     await load()
     render()
     if (!suspended && document.hasFocus() && !$('models').matches(':popover-open')) focusInput()

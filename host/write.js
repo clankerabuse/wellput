@@ -1,11 +1,12 @@
+const UserError=require('./user-error')
 const {count}=require('./count.cjs')
 
 module.exports=async function write(data, complete) {
   const {limit,original,source,draft,instruction,history,mode} = data
   const grammar = mode === 'grammar'
   if (grammar) {
-    if (typeof draft !== 'string' || !draft.trim()) throw Error('Add some text to check first.')
-  } else if (![140,280,25000].includes(limit)) throw Error('Choose a length.')
+    if (typeof draft !== 'string' || !draft.trim()) throw new UserError('Add some text to check first.')
+  } else if (![140,280,25000].includes(limit)) throw new UserError('Choose a length.')
   const task = data.kind === 'post' ? 'Write a standalone X post for the user’s audience.' :
     data.kind === 'quote' ? 'Write only the user’s commentary for a quote post, addressing their audience. X will attach the quoted post. If its text is unavailable, rely only on the user’s input.' :
     'Write a reply directly to the X post author.'
@@ -37,7 +38,7 @@ module.exports=async function write(data, complete) {
     result.draft=result.draft.trim()
     // A correction that crosses the selected limit is still reviewable. Never shorten it.
     if (grammar) {
-      if (!result.draft) throw Error('Couldn’t check the text. Try again.')
+      if (!result.draft) throw new UserError('Couldn’t check the text. Try again.')
       return {action:'draft', draft:result.draft, note:result.draft===draft.trim() ? 'No changes needed.' : 'Checked grammar and spelling.'}
     }
     result.note=result.note.replace(/\s+/g,' ').trim()
@@ -45,5 +46,5 @@ module.exports=async function write(data, complete) {
     if(result.draft && count(result.draft)<=limit) return result
     input=prompt+'\nRewrite this overlong attempt more concisely. Target '+Math.floor(limit*.8)+' weighted characters: '+JSON.stringify(result.draft)
   }
-  throw Error('Still over the limit. Try narrowing the idea or choosing a longer length.')
+  throw new UserError('Still over the limit. Try narrowing the idea or choosing a longer length.')
 }

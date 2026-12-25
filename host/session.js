@@ -4,9 +4,7 @@ const {execFileSync}=require('node:child_process')
 const {randomUUID}=require('node:crypto')
 const {lock}=require('proper-lockfile')
 
-class UserError extends Error {
-  constructor(message,details={}) { super(message); this.details=details }
-}
+const UserError=require('./user-error')
 
 function vault(folder,exe=path.join(path.dirname(process.execPath),'Vault.exe')) {
   fs.mkdirSync(folder,{recursive:true})

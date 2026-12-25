@@ -66,7 +66,7 @@ The command runs the bundled Node helper, copies it in the Bridge subfolder of %
 
 Run `npm ci` and `npm run build` on Windows to create the distribution files. Attach `dist/wellput-setup-1.9.1.tgz` to the matching GitHub release. The archive includes the unpacked extension and helper without any machine-specific setup paths.
 
-Run `npm run build:extension` after changing the helper. Run setup again to refresh the registered copy. From this checkout, `node extension/bridge.cjs --setup dfialnhcenlifjccooncpcobekjkfijb` targets the unpacked extension. The local command uses the build machine's path, so rebuild after moving the checkout. The store ZIP uses the runtime extension ID and finds the checksum-matched bundle under Chrome's default Windows user data directory. Custom user data directories need a manual path. The older installer files are for the previous standalone integration only.
+Run `npm run build:extension` after changing the helper. Run setup again to refresh the registered copy. From this checkout, `node extension/bridge.cjs --setup dfialnhcenlifjccooncpcobekjkfijb` targets the unpacked extension. For a portable build, open a terminal in the unpacked extension folder containing `bridge.cjs` before pasting the setup command. The GitHub installer writes local paths at installation time. The store ZIP uses the runtime extension ID and finds the checksum-matched bundle under Chrome's default Windows user data directory. Custom user data directories need a manual path. The older installer files are for the previous standalone integration only.
 
 Run `npm ci` and `npm run build` to regenerate the bundled twitter-text counters. Install Chromium with `npx playwright install chromium`.
 

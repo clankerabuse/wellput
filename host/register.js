@@ -26,8 +26,9 @@ module.exports=function register(locateCodex,signedIn){
     const codex=locateCodex()
     if(!path.isAbsolute(codex)||!fs.existsSync(codex))throw Error('Install the Codex CLI first, then retry.')
     const active=signedIn(codex)
-    fs.mkdirSync(dir,{recursive:true})
-    const save=(file,value)=>fs.writeFileSync(path.join(dir,file),value)
+    fs.mkdirSync(dir,{recursive:true,mode:0o700})
+    if(!win)fs.chmodSync(dir,0o700)
+    const save=(file,value)=>fs.writeFileSync(path.join(dir,file),value,{mode:0o600})
     save('cli.json',JSON.stringify({home,codex}))
     fs.copyFileSync(__filename,path.join(dir,'bridge.cjs'))
     const name='local.wellput.writer'

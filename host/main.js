@@ -1,3 +1,4 @@
+const UserError=require('./user-error')
 const {spawn,spawnSync,execFileSync} = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -24,7 +25,7 @@ function isolateProfile() {
   const home = path.join(process.env.LOCALAPPDATA,'Wellput','codex')
   fs.mkdirSync(home,{recursive:true})
   if (fs.realpathSync(home).toLowerCase() !== home.toLowerCase())
-    throw Error('Check the Wellput profile folder.')
+    throw new UserError('Check the Wellput profile folder.')
   process.env.CODEX_HOME = home
   for (const name of ['OPENAI_API_KEY','CODEX_API_KEY','CODEX_ACCESS_TOKEN','OPENAI_BASE_URL'])
     delete process.env[name]
@@ -35,7 +36,7 @@ function signedIn(codex) {
   const message=String(result.stderr)+String(result.stdout)
   if(result.status===0)return /ChatGPT/i.test(message)
   if(/not logged in/i.test(message))return false
-  throw Error('Could not check your Codex sign-in.')
+  throw new UserError('Could not check your Codex sign-in.')
 }
 
 async function account(codex,type) {
@@ -49,7 +50,7 @@ async function account(codex,type) {
     // Keep the browser callback URL and all CLI output out of Chrome.
     await new Promise((resolve,reject)=>{
       const child=spawn(codex,[type],{windowsHide:true,stdio:'ignore',timeout:300000})
-      child.once('error',()=>reject(Error('Could not start Codex.')))
+      child.once('error',()=>reject(new UserError('Could not start Codex.')))
       child.once('close',resolve)
     })
   }
@@ -61,7 +62,7 @@ function locateCodex() {
   // Store installs can leave the previous version on disk during an update.
   const packaged = /[\\/]WindowsApps[\\/]OpenAI\.Codex_/i.test(configured || '')
   if (configured && !packaged && fs.existsSync(configured)) return configured
-  if(process.platform!=='win32')throw Error('Codex moved. Run Wellput setup again.')
+  if(process.platform!=='win32')throw new UserError('Codex moved. Run Wellput setup again.')
   const powershell = path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
   try {
     const current = execFileSync(powershell,['-NoProfile','-NonInteractive','-Command',`
@@ -74,7 +75,7 @@ function locateCodex() {
   } catch { /* Fall back to the setup path if package lookup is unavailable. */ }
   if (configured && fs.existsSync(configured)) return configured
   if (!configured) return 'codex.exe'
-  throw Error('Could not find Codex. Check the installation and run setup.ps1.')
+  throw new UserError('Could not find Codex. Check the installation and run setup.ps1.')
 }
 
 function catalog(codex) {
@@ -87,7 +88,7 @@ function catalog(codex) {
         id:m.slug,name:m.display_name,description:m.description,
         standard:m.default_reasoning_level,levels:m.supported_reasoning_levels||[]
       }))
-  } catch { throw Error('Could not load models. Reopen Wellput to retry or use Default.') }
+  } catch { throw new UserError('Could not load models. Reopen Wellput to retry or use Default.') }
 }
 
 async function generate(data) {
@@ -99,10 +100,10 @@ async function generate(data) {
   const options=[]
   if(data.model){
     const model=catalog(codex).find(m=>m.id===data.model)
-    if(!model) throw Error('That model is unavailable. Choose another model or Default.')
+    if(!model) throw new UserError('That model is unavailable. Choose another model or Default.')
     options.push('--model',model.id)
     if(data.effort){
-      if(!model.levels.some(l=>l.effort===data.effort)) throw Error('Choose a supported reasoning level.')
+      if(!model.levels.some(l=>l.effort===data.effort)) throw new UserError('Choose a supported reasoning level.')
       options.push('-c','model_reasoning_effort='+JSON.stringify(data.effort))
     }
   }
@@ -116,15 +117,12 @@ async function generate(data) {
         const proc = spawn(codex,
           ['exec','--ignore-user-config','--ephemeral','--skip-git-repo-check','--sandbox','read-only',
            ...options,'--disable','shell_tool','--output-schema',schema,'-o',out,'-'],
-          {cwd:dir,windowsHide:true,stdio:['pipe','ignore','pipe'],timeout:300000})
-        let errors=''
-        proc.stderr.on('data',b=>errors=(errors+b).slice(-3000))
-        proc.on('error',()=>reject(Error('Run setup again to locate Codex.')))
+          {cwd:dir,windowsHide:true,stdio:['pipe','ignore','ignore'],timeout:300000})
+        proc.on('error',()=>reject(new UserError('Run setup again to locate Codex.')))
         proc.stdin.on('error',()=>{})
         proc.on('close',code=>{
           if(!code && fs.existsSync(out)) return resolve()
-          if(process.env.WELLPUT_DEBUG) console.error(errors)
-          reject(Error('Codex could not finish. Check your Codex sign-in and usage, then retry.'))
+          reject(new UserError('Codex could not finish. Check your Codex sign-in and usage, then retry.'))
         })
         proc.stdin.end(input)
       })

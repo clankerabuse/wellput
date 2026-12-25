@@ -9,7 +9,7 @@ const files=['manifest.json','welcome.html','welcome.js','welcome.css','flight.s
 require('esbuild').buildSync({entryPoints:['host/main.js'],platform:'node',bundle:true,outfile:'extension/bridge.cjs'})
 const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync('extension/bridge.cjs')).digest('hex')
 function config(dir,local){
-  fs.writeFileSync(dir+'/setup.json',JSON.stringify({hash,local:local?path.resolve(dir,'bridge.cjs'):undefined}))
+  fs.writeFileSync(dir+'/setup.json',JSON.stringify({hash,portable:local||undefined}))
 }
 config('extension',true)
 files.push('bridge.cjs')

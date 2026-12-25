@@ -4,7 +4,7 @@
   "description": "Write on X with ChatGPT",
   "private": true,
   "scripts": {
-    "test": "npm run test:ui && node test.js && node test-bubble.js",
+    "test": "node test-native.js && npm run test:ui && node test.js && node test-bubble.js",
     "test:ui": "node test-ui.js && node test-persistence.js && node test-welcome.js",
     "build": "esbuild count.js --bundle --minify --outfile=host/count.cjs --platform=node && esbuild count.js --bundle --minify --global-name=weights --outfile=extension/count.js && node installer/extension.js",
     "build:installer": "node installer/build.js",

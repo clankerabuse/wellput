@@ -29,7 +29,7 @@ async function check(manual=false){
   checking=false
   if(pending)return
   if(result===null||typeof result.signedIn!=='boolean'){
-    if(current!=='install'||manual)show('install',result?.error||(manual?'Run the setup command in your terminal under this Windows account, then try again.':''))
+    if(current!=='install'||manual)show('install',result?.error||(manual?'Run the setup command in your terminal under this user account, then try again.':''))
     timer=setTimeout(()=>check(),$('waiting').hidden?5500:1800)
     return
   }
@@ -87,16 +87,24 @@ function login(){
   })
 }
 
-async function setupCommand(){
-  const {local,hash}=await (await fetch('setup.json')).json()
+async function setupCommand(os){
+  const {local,hash,portable}=await (await fetch('setup.json')).json()
   const id=chrome.runtime.id
   const search='Get-ChildItem "$env:LOCALAPPDATA\\Google\\Chrome\\User Data\\*\\Extensions\\'+id+'\\*\\bridge.cjs" -File -ErrorAction SilentlyContinue'
-  const source=search
-  const escaped=local?.replaceAll("'",(await chrome.runtime.getPlatformInfo()).os==='win'?"''":"'\\''")
-  $('command').textContent=local?"node '"+escaped+"' --setup "+id:"& { $f = "+source+" | Where-Object { (Get-FileHash -LiteralPath $_.FullName).Hash -eq '"+hash+"' } | Select-Object -First 1; if (!$f) { throw 'Wellput helper missing. Reload the extension.' }; node $f.FullName --setup "+id+" }"
+  if(portable){
+    const shell=os==='win'?'PowerShell':'Terminal'
+    const instruction='Open '+shell+' in the unpacked extension folder containing bridge.cjs, then paste the command.'
+    $('install').querySelector('p').textContent=instruction
+    $('waiting').textContent=instruction+' This page updates automatically.'
+    $('command').textContent="node ./bridge.cjs --setup "+id
+    $('copySetup').disabled=false
+    return
+  }
+  const win=os==='win'
+  const escaped=win?local?.replace(/['\u2018-\u201b]/g,c=>"'"+c):local?.replaceAll("'","'\\''")
+  $('command').textContent=local?"node '"+escaped+"' --setup "+id:"& { $f = "+search+" | Where-Object { (Get-FileHash -LiteralPath $_.FullName).Hash -eq '"+hash+"' } | Select-Object -First 1; if (!$f) { throw 'Wellput helper missing. Reload the extension.' }; node $f.FullName --setup "+id+" }"
   $('copySetup').disabled=false
 }
-setupCommand().catch(()=>status('Rebuild the extension to generate the setup command.'))
 $('copySetup').onclick=async()=>{
   try {
     await navigator.clipboard.writeText($('command').textContent)
@@ -149,6 +157,7 @@ $('start').onclick=async()=>{
 }
 chrome.runtime.getPlatformInfo().then(({os,arch})=>{
   if(!['win','mac','linux'].includes(os))return show('unsupported')
+  setupCommand(os).catch(()=>status('Rebuild the extension to generate the setup command.'))
   if(os!=='win'){
     $('waiting').textContent='Open Terminal, paste the command and press Enter. This page updates automatically.'
     $('install').querySelector('p').textContent=$('install').querySelector('p').textContent.replace('PowerShell','Terminal')

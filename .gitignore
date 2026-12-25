@@ -5,3 +5,18 @@ build/
 dist/
 extension/bridge.cjs
 extension/setup.json
+
+# Local credentials and generated helper state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.dpapi*
+*.log
+.codex/
+auth.json
+host/cli.json
+host/disconnected
