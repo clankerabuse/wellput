@@ -8,15 +8,15 @@ Wellput helps you turn rough thoughts into clear posts, quotes and replies on X.
 
 ### Install from a GitHub release
 
-Use desktop Google Chrome, Node.js 20+ with npm, and Codex CLI signed in with ChatGPT. Check the session with `codex login status`. To install v1.9.0, run this in PowerShell or Terminal.
+Use desktop Google Chrome, Node.js 20+ with npm, and Codex CLI signed in with ChatGPT. Check the session with `codex login status`. To install v1.9.1, run this in PowerShell or Terminal.
 
 ```sh
-npx --yes https://github.com/clankerabuse/wellput/releases/download/v1.9.0/wellput-setup-1.9.0.tgz
+npx --yes https://github.com/clankerabuse/wellput/releases/download/v1.9.1/wellput-setup-1.9.1.tgz
 ```
 
-If PowerShell blocks the npm script, use `npx.cmd` instead of `npx`. For a downloaded release, run `npx --yes ./wellput-setup-1.9.0.tgz` in the download directory.
+If PowerShell blocks the npm script, use `npx.cmd` instead of `npx`. For a downloaded release, run `npx --yes ./wellput-setup-1.9.1.tgz` in the download directory.
 
-1. Setup installs the helper and opens the Extension folder. Keep it in place.
+1. Setup installs the helper and opens the Wellput folder. Keep its Extension folder in place.
 2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the Extension folder. For an update, run the newer release command and click **Reload**.
 3. Choose **Open X** on the welcome screen. If Codex needs a login, run `codex login` and choose ChatGPT.
 
@@ -64,7 +64,7 @@ The command runs the bundled Node helper, copies it in the Bridge subfolder of %
 
 ## Development
 
-Run `npm ci` and `npm run build` on Windows to create the distribution files. Attach `dist/wellput-setup-1.9.0.tgz` to the matching GitHub release. The archive includes the unpacked extension and helper without any machine-specific setup paths.
+Run `npm ci` and `npm run build` on Windows to create the distribution files. Attach `dist/wellput-setup-1.9.1.tgz` to the matching GitHub release. The archive includes the unpacked extension and helper without any machine-specific setup paths.
 
 Run `npm run build:extension` after changing the helper. Run setup again to refresh the registered copy. From this checkout, `node extension/bridge.cjs --setup dfialnhcenlifjccooncpcobekjkfijb` targets the unpacked extension. The local command uses the build machine's path, so rebuild after moving the checkout. The store ZIP uses the runtime extension ID and finds the checksum-matched bundle under Chrome's default Windows user data directory. Custom user data directories need a manual path. The older installer files are for the previous standalone integration only.
 

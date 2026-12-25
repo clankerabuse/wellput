@@ -19,6 +19,8 @@ try{
   console.log('In Chrome, open chrome://extensions and enable Developer mode.')
   console.log('Choose Load unpacked and select the Extension folder above. For updates, click Reload instead.')
   const opener={win32:'explorer.exe',darwin:'open',linux:'xdg-open'}[process.platform]
+  const args=process.platform==='win32'?['/select,',folder]:
+    process.platform==='darwin'?['-R',folder]:[path.dirname(folder)]
   if(!process.argv.includes('--no-open')&&(process.platform!=='linux'||process.env.DISPLAY||process.env.WAYLAND_DISPLAY))
-    spawn(opener,[folder],{detached:true,stdio:'ignore'}).on('error',()=>console.log('Select the folder manually.')).unref()
+    spawn(opener,args,{detached:true,stdio:'ignore'}).on('error',()=>console.log('Select the folder manually.')).unref()
 }catch(e){console.error('Setup did not finish. '+e.message);process.exitCode=1}

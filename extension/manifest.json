@@ -2,7 +2,7 @@
   "manifest_version":3,
   "name":"Wellput",
   "description":"Turn rough thoughts into clear posts and replies on X with ChatGPT. Requires Codex CLI and Node.js.",
-  "version":"1.9.0",
+  "version":"1.9.1",
   "icons":{"16":"icons/16.png","32":"icons/32.png","48":"icons/48.png","128":"icons/128.png"},
   "key":"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiCNDEfasCci3VHDCKWbfwRKVhLDptI0k0LHO98zhP9uk4hMvAYF+dDzOjJZCFEBoTujokOpByVocw+LN6x0q8wfM0Rlsp6eq0+CsWeZU+78XJnByYDWygja0XgfuZFMHRM9vhcgxMEhqTduELE7kej3WIwX6l77ZoBl2sHMGXLFEuHI03lReQWsJ0LkGPA40Jr0bP9YRJ4ShfrwAJwefzjXuHH5SnjVYCMUORUIh7bu6V7cKcwY/38zxkIJAy4Quxon0CqkFDvKyf1b2G0ZBZv9Q96EShhVXC7qBeqQRzReCsQxLDRIqf6mcUAB7v87xDOOUJr9C1VS1WWbc3xab8QIDAQAB",
   "permissions":["nativeMessaging","scripting","storage"],
