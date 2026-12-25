@@ -1,12 +1,16 @@
 {
   "name": "wellput",
   "version": "1.0.0",
-  "description": "Craft replies on X with Codex",
+  "description": "Write on X with ChatGPT",
   "private": true,
   "scripts": {
-    "test": "node test-ui.js && node test.js && node test-bubble.js",
-    "test:ui": "node test-ui.js",
-    "build": "esbuild count.js --bundle --minify --outfile=host/count.cjs --platform=node && esbuild count.js --bundle --minify --global-name=weights --outfile=extension/count.js"
+    "test": "npm run test:ui && node test.js && node test-bubble.js",
+    "test:ui": "node test-ui.js && node test-persistence.js && node test-welcome.js",
+    "build": "esbuild count.js --bundle --minify --outfile=host/count.cjs --platform=node && esbuild count.js --bundle --minify --global-name=weights --outfile=extension/count.js && node installer/extension.js",
+    "build:installer": "node installer/build.js",
+    "build:extension": "node installer/extension.js",
+    "test:companion": "node test-companion.js",
+    "test:installed": "node test-installed.js"
   },
   "keywords": [],
   "author": "",
@@ -16,5 +20,10 @@
     "esbuild": "^0.28.2",
     "playwright": "^1.66.0",
     "twitter-text": "^3.1.0"
+  },
+  "dependencies": {
+    "eventsource-parser": "4.1.3",
+    "jose": "6.3.1",
+    "proper-lockfile": "4.1.2"
   }
 }

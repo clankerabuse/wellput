@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Set up Wellput</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="welcome.css">
+  <script defer src="welcome.js"></script>
+</head>
+<body>
+  <main>
+    <header><img src="mark.svg" width="34" height="34" alt="">Wellput</header>
+    <article>
+      <div class="sky">
+        <img src="flight.svg" alt="">
+        <ol aria-label="Setup progress">
+          <li>Setup</li><li>Connect</li><li>Write</li>
+        </ol>
+      </div>
+      <div class="content">
+        <section id="checking"><h1>Checking your connection…</h1></section>
+        <section id="install" hidden>
+          <h1>Use your local Codex</h1>
+          <p>Paste one command into PowerShell to connect Chrome to your Codex CLI. Wellput uses your current ChatGPT login and Codex allowance.</p>
+          <button id="copySetup" class="primary" disabled>Copy setup command</button>
+          <p class="fine">Node.js 20+ · Codex CLI · No admin access</p>
+          <details id="instructions"><summary>Review command</summary>
+            <code id="command"></code>
+            <p>This registers a local helper for this extension under your Windows account. It runs on demand and never copies your login tokens.</p>
+          </details>
+          <p id="waiting" hidden>Press <b>Win + X</b>, open Terminal (PowerShell), paste and press Enter. This page will update automatically.</p>
+          <button class="link" id="retry">Check connection</button>
+        </section>
+        <section id="connect" hidden>
+          <h1>Connect ChatGPT</h1>
+          <p id="plan">Sign in and allow Wellput to use your eligible ChatGPT plan or credits for writing on X.</p>
+          <button id="login" class="primary">Continue with ChatGPT
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
+          </button>
+          <button id="cancel" class="link" hidden>Cancel sign-in</button>
+          <p class="fine"><span id="authDetail">You’ll sign in on OpenAI’s site.</span> Wellput can’t read your ChatGPT conversations.</p>
+        </section>
+        <section id="ready" hidden>
+          <h1>You’re ready to write</h1>
+          <p>Click a post or reply box on X. Look for the blue plane or press <kbd>Alt</kbd> + <kbd>X</kbd> to open Wellput.</p>
+          <button class="primary" id="start">Open X <span aria-hidden="true">→</span></button>
+          <p id="usage" class="fine">Using ChatGPT plan · <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a></p>
+          <p id="shared" hidden class="fine">Using your local Codex login · Disconnecting only affects Wellput.</p>
+          <button class="link" id="logout">Sign out of Wellput</button>
+        </section>
+        <section id="unsupported" hidden>
+          <h1>Unsupported platform</h1>
+          <p>This setup runs on Windows, macOS and Linux. Open Chrome there to finish setup.</p>
+        </section>
+        <p id="status" role="status" aria-live="polite" hidden></p>
+        <details>
+          <summary>What does Wellput share?</summary>
+          <p>Typing stays local. When you ask for help, Wellput sends OpenAI your draft, instructions, the visible post and author if relevant, and up to 16 recent exchanges. Proofreading sends only the text to check.</p>
+          <p>Wellput never publishes for you. You review and post on X.</p>
+        </details>
+      </div>
+    </article>
+  </main>
+  <dialog aria-labelledby="confirmation">
+    <h2 id="confirmation">You’re using your ChatGPT plan</h2>
+    <p>Writing with Wellput uses your plan or available credits. You can review usage and set limits in <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">ChatGPT settings</a>.</p>
+    <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+</body>
+</html>

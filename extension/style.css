@@ -36,7 +36,7 @@
   :root:not(.floating) { background: var(--well); padding: 12px }
   :root:not(.floating) body {
     max-height: calc(100dvh - 24px);
-    border-radius: 22px;
+    border-radius: 17px;
     box-shadow: var(--shadow);
     overflow: clip auto;
   }
@@ -46,7 +46,7 @@ body {
   font: inherit;
   display: flex;
   flex-direction: column;
-  max-width: 420px;
+  max-width: 356px;
   max-height: 100dvh;
   background: var(--surface);
 }
@@ -54,12 +54,12 @@ body, main, #draft, #models, textarea { overscroll-behavior: contain; scrollbar-
 #draft { overscroll-behavior: auto }
 h1, h2, p { margin: 0 }
 button, textarea, select, input { color: inherit; font: inherit; margin: 0 }
-header, button, .row, .context, .draftBar, #revisions, #count, .toolbar, #length, footer, #notice { display: flex; align-items: center }
+header, button, .row, .context, #revisions, #count, .toolbar, footer, #notice { display: flex; align-items: center }
 .spacer { flex: 1 }
 button {
   flex: none;
   justify-content: center;
-  min-height: 34px;
+  min-height: 32px;
   gap: 6px;
   padding: 0 10px;
   border: none;
@@ -78,8 +78,8 @@ button:where(:enabled:hover) { color: var(--ink); background-color: var(--well) 
 button:enabled:active { transform: scale(.96) }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
 ::selection { background: var(--glow); color: var(--blue) }
-.icon { width: 34px; padding: 0 }
-.icon svg { width: 19px; height: 19px }
+.icon { width: 32px; padding: 0 }
+.icon svg { width: 18px; height: 18px }
 .primary {
   color: #fff;
   padding: 0 15px;
@@ -92,8 +92,8 @@ button:enabled:active { transform: scale(.96) }
 /* The header is also the drag surface. */
 header {
   flex: none;
-  gap: 3px;
-  padding: 13px 12px 13px 18px;
+  gap: 2px;
+  padding: 9px 9px 9px 14px;
   border-bottom: 1px solid var(--line);
   user-select: none;
   touch-action: none;
@@ -101,13 +101,13 @@ header {
 .floating header { cursor: grab }
 .floating header:active { cursor: grabbing }
 header img { margin-right: 5px; pointer-events: none }
-header strong { font-size: 20px; font-weight: 700; letter-spacing: -.85px }
+header strong { font-size: 17px; font-weight: 700; letter-spacing: -.55px }
 #picker {
   flex-shrink: 1;
   min-width: 0;
-  margin-left: 7px;
-  padding: 0 9px 0 11px;
-  min-height: 29px;
+  margin-left: 6px;
+  padding: 0 7px 0 9px;
+  min-height: 26px;
   gap: 4px;
   background: var(--well);
   border-radius: 9px;
@@ -119,49 +119,47 @@ header strong { font-size: 20px; font-weight: 700; letter-spacing: -.85px }
 #modelName, #target { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 #picker:hover, #history[aria-expanded=true],
 body:has(#models:popover-open) #picker { background: var(--hint); color: var(--blue) }
-#collapse { position: relative; margin-left: 10px; border-radius: 50%; background: var(--well); color: var(--ink) }
-#collapse:hover { background: var(--hint); color: var(--blue) }
-#collapse::before { content: ""; position: absolute; background: var(--line); height: 18px; width: 1px; left: -7px }
-#collapse svg { width: 21px; height: 21px }
+#collapse { margin-left: 2px }
+#collapse svg { width: 20px; height: 20px }
 
 /* Keep the message field in reach while reading long replies. */
-main { overflow: auto; min-height: 82px }
+main { overflow: auto; min-height: 35px }
 main.more { mask-image: linear-gradient(black calc(100% - 14px), transparent) }
 #content {
-  padding: 15px 18px 1px;
+  padding: 6px 14px 1px;
   overflow-wrap: anywhere;
 }
 .context {
-  gap: 7px;
+  gap: 5px;
+  min-height: 28px;
   font-size: 13px;
   line-height: 20px;
   color: var(--sub);
 }
 .context b { color: var(--blue); font-weight: 600 }
 .context svg { width: 16px; height: 16px; stroke-width: 2.1 }
-#insight { margin-top: 14px; display: flex; gap: 9px; color: var(--body) }
+#insight { margin: 6px 0 2px; display: flex; gap: 9px; color: var(--body) }
 #spark { margin-top: 2px; stroke: none; fill: var(--blue); width: 17px }
-#content.welcome {
-  background: url(flight.svg) right top / 47% auto no-repeat;
-  padding-top: 19px;
-  padding-bottom: 8px;
-}
-.welcome #insight { display: block; margin-top: 12px; max-width: 62% }
-h1 { font-size: 24px; line-height: 1.25; letter-spacing: -.85px; font-weight: 700; margin-bottom: 6px; color: var(--ink) }
-.welcome #note { color: var(--sub); text-wrap: balance }
 .busy #spark { animation: think 2s ease-in-out infinite }
 @keyframes think { 50% { opacity: .5; transform: scale(.75) rotate(25deg) } }
 
 /* Draft and revision controls */
-#card {
-  margin-top: 14px;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 2px 5px #141b3810;
-  background: linear-gradient(var(--glow), transparent 54px);
+#live { margin: 2px -5px 0; gap: 2px }
+#live button { min-height: 28px; padding: 0 6px; font-size: 12px; gap: 4px; border-radius: 8px }
+#live svg { width: 14px; height: 14px; stroke-width: 2.2 }
+#live #source { color: var(--body); font-weight: 500; gap: 7px }
+#source::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%;
+  background: light-dark(#119768, #65dbac);
 }
-.draftBar { padding: 10px 14px 0; gap: 8px; min-height: 37px }
-h2 { font-size: 13px; color: var(--body); font-weight: 650 }
+#live #undo, #versions[aria-expanded=true] { color: var(--blue) }
+#versions[aria-expanded=true] svg { transform: rotate(180deg) }
+#card {
+  margin-top: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: linear-gradient(var(--glow), transparent 68px);
+}
 #revisions, #count {
   font-variant-numeric: tabular-nums;
   font-size: 12px;
@@ -172,45 +170,63 @@ h2 { font-size: 13px; color: var(--body); font-weight: 650 }
 #revisions { gap: 2px }
 #revisions .icon { width: 26px; min-height: 26px; border-radius: 7px }
 #revisions .icon svg { width: 16px; height: 16px; stroke-width: 2.2 }
-#count { gap: 6px }
-#count svg { width: 16px; height: 16px; stroke: var(--border); stroke-width: 2.5; transform: rotate(-90deg) }
+#count {
+  flex: none;
+  position: relative;
+  min-height: 28px;
+  margin-right: -6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  gap: 4px;
+}
+#count:hover, #count:focus-within { background: var(--well); color: var(--blue) }
+#count:has(:focus-visible) { outline: 2px solid var(--blue) }
+#count svg { width: 14px; height: 14px; stroke-width: 2.2 }
+#count #ring { width: 15px; height: 15px; stroke: var(--border); stroke-width: 2.5; transform: rotate(-90deg) }
+#length { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; color: var(--ink); background: var(--surface) }
 #progress { stroke: var(--blue); stroke-dasharray: 0 100 }
 #count.near #progress { stroke: #e6891b }
 #count.over, #excess { color: var(--danger) }
 #count.over #progress { stroke: var(--danger) }
-#excess { font-size: 12.5px; padding: 5px 15px 10px }
+#excess, #connectHint { font-size: 12.5px; padding: 0 12px 8px }
+#connectHint { color: var(--sub) }
 #draft, #editor {
   display: block;
-  font: 16px/1.48 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  margin: 8px 0 12px;
-  padding: 0 15px;
-  max-height: clamp(96px, var(--room, 100dvh) - 430px, 238px);
+  font: 15px/1.48 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  margin: 10px 0;
+  padding: 0 12px;
+  max-height: clamp(90px, var(--room, 100dvh) - 320px, 220px);
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 #draft:focus-visible { outline-offset: -2px }
-#content:has(#editor:not([hidden])) { padding-bottom: 18px }
+#content:has(#editor:not([hidden])) { padding-bottom: 14px }
 #card:has(#editor:focus) { border-color: var(--blue); box-shadow: 0 0 0 3px var(--glow) }
 #editor {
-  padding: 8px 15px;
-  min-height: clamp(80px, var(--room, 100dvh) - 245px, 164px);
+  padding: 4px 12px;
+  min-height: 80px;
   max-height: clamp(80px, var(--room, 100dvh) - 245px, 420px);
   background: var(--surface);
   outline: none;
 }
-footer { border-top: 1px solid var(--line); padding: 8px; gap: 4px }
+footer { border-top: 1px solid var(--line); padding: 6px; gap: 2px }
 footer svg { width: 16px; height: 16px }
-#insert { padding: 0 13px }
+footer button { padding: 0 8px; gap: 5px }
+#insert, #saveEdit { padding: 0 12px }
 #copy.done, #apply { color: var(--blue) }
+#revisions:not([hidden]) ~ :is(#edit, #copy) { width: 30px; padding: 0 }
+#revisions:not([hidden]) ~ :is(#edit, #copy) span { display: none }
+#copy.done svg { display: none }
+#copy.done::before { content: "✓"; font-size: 16px }
 
 /* Message field */
-#controls { flex: none; padding: 15px 18px 18px }
+#controls { flex: none; padding: 7px 14px 14px }
 form {
-  padding: 12px;
+  padding: 10px 8px 8px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 17px;
+  border-radius: 13px;
   box-shadow: 0 2px 8px #1729570c, 0 1px 2px #17295708;
   transition: border-color .18s, box-shadow .18s;
 }
@@ -227,26 +243,21 @@ textarea {
   width: 100%;
   caret-color: var(--blue);
 }
-#message { padding: 0 2px; font-size: 15px; min-height: 52px; max-height: 132px; outline: none }
+#message { padding: 0 4px; font-size: 15px; min-height: 24px; max-height: 115px; outline: none }
 #message::placeholder { color: var(--faint); opacity: 1 }
-.toolbar { gap: 3px; margin-top: 8px }
-#length { padding: 3px; border-radius: 10px; background: var(--well); gap: 1px }
-#length button { font-size: 12px; padding: 0 10px; min-height: 26px; border-radius: 7px }
-#length button[aria-pressed=true] {
-  color: var(--blue);
-  background: var(--lift);
-  box-shadow: 0 1px 4px #11255420, 0 0 1px #16244530;
-}
-#length button[aria-pressed=false]:hover { color: var(--blue) }
-#apply { padding: 0 7px; white-space: nowrap }
-#apply:not(.primary) svg, .oneAction #send { display: none }
-#apply.primary { color: white; min-height: 36px; padding: 0 12px 0 14px; border-radius: 11px }
-#apply.primary svg { width: 17px; height: 17px }
-#send { gap: 6px; padding: 0 12px 0 14px; min-height: 36px; border-radius: 11px }
-#send svg { width: 17px; height: 17px }
-#apply:not([hidden]) + #send, .busy #send { width: 36px; padding: 0 }
-#apply:not([hidden]) + #send span, .busy #send > * { display: none }
-.busy #send { opacity: 1 }
+.toolbar { gap: 2px; margin-top: 9px }
+.toolbar button { padding: 0 6px; font-size: 12.5px; gap: 4px; white-space: nowrap; border-radius: 9px }
+.toolbar svg { width: 16px; height: 16px; stroke-width: 2 }
+#grammar svg { color: light-dark(#088653, #75e5b0); stroke-width: 2.3 }
+#ideasToggle svg { color: var(--blue) }
+#ideasToggle[aria-expanded=true] { color: var(--blue); background: var(--hint) }
+#apply, #send { padding: 0 11px; font-size: 13px }
+#apply.primary { color: white }
+form:not(.oneAction) #apply, .oneAction #send { display: none }
+#send:not(.primary) { background: var(--well); color: var(--body) }
+#send:not(.primary):hover { background: var(--hint); color: var(--blue) }
+#send:not(.primary) svg, .busy #send > * { display: none }
+.busy #send { width: 32px; padding: 0; opacity: 1 }
 .busy #send::after {
   content: "";
   width: 15px;
@@ -257,7 +268,7 @@ textarea {
   animation: spin .85s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg) } }
-#ideas { display: flex; margin-top: 13px; gap: 9px }
+#ideas { display: flex; margin-top: 7px; gap: 7px }
 #ideas button {
   flex: 1 1 0;
   padding: 6px 8px;
@@ -272,16 +283,7 @@ textarea {
   text-wrap: balance;
 }
 #ideas svg { width: 17px; height: 17px; color: var(--blue); stroke-width: 1.9 }
-#ideas button:enabled:hover, #apply:not(.primary):enabled:hover { color: var(--blue); background: var(--hint) }
-#ideas #grammar {
-  flex: 0 0 38px;
-  align-self: center;
-  height: 38px;
-  background: light-dark(#dcf7e9, #153c32);
-  color: light-dark(#086540, #83e8b4);
-}
-#ideas #grammar:enabled:hover { background: light-dark(#c4f1d9, #205141) }
-#ideas #grammar svg { display: block; color: inherit; width: 20px; height: 20px; stroke-width: 2.6 }
+#ideas button:enabled:hover { color: var(--blue); background: var(--hint) }
 #notice { gap: 8px; color: var(--danger); font-size: 13px; background: var(--danger-bg); border-radius: 11px; padding: 9px 6px 9px 12px; margin-bottom: 12px }
 #error { flex: 1; overflow-wrap: anywhere; max-height: 78px; overflow: auto }
 #dismiss { color: inherit; min-height: 28px; width: 28px }
@@ -314,13 +316,13 @@ textarea {
   box-shadow: var(--shadow);
   width: min(328px, 100% - 28px);
 }
-#models { inset: 52px auto auto 14px; margin: 0; max-height: calc(100dvh - 64px); padding-top: 12px; overflow: auto }
+#models { inset: 46px auto auto 14px; margin: 0; max-height: calc(var(--room, 100dvh) - 58px); padding-top: 12px; overflow: auto }
 #models .icon { margin-right: -6px; min-height: 30px; width: 30px }
 #models p { font-size: 13px; color: var(--sub); margin: 7px 0 0 }
 #retryModels { color: var(--blue); margin: 5px 0 -5px -10px }
 #models label, #level { font-weight: 600; font-size: 13px }
 #level { color: var(--blue) }
-#model { width: 100%; margin-top: 6px; border: 1px solid var(--border); border-radius: 9px; padding: 8px; background: var(--well); cursor: pointer }
+#model { box-sizing:border-box; width: 100%; margin-top: 6px; border: 1px solid var(--border); border-radius: 9px; padding: 8px; background: var(--well); cursor: pointer }
 #reasoning { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px }
 #effort { width: 100%; accent-color: var(--blue); margin-top: 10px; cursor: pointer; border-radius: 16px }
 #effort:focus-visible { outline-offset: 4px }
@@ -331,45 +333,24 @@ dialog .row { gap: 8px }
 #clear { color: white; background: #cf2846; padding: 0 16px }
 #clear:hover { background: #b51d39 }
 
-.compact header { padding-block: 7px }
-.compact #content { padding-top: 10px }
-.compact #controls { padding-block: 10px 12px }
-.compact #card, .compact #ideas, .compact #insight { margin-top: 9px }
-.compact #message { min-height: 26px; max-height: 65px }
-.compact #ideas button { min-height: 32px }
+.compact #message { max-height: 64px }
 .compact #notice { margin-bottom: 6px; padding-block: 4px }
 .compact #error { max-height: 42px }
-.compact .draftBar { min-height: 32px; padding-top: 6px }
-.compact footer { padding-block: 5px }
-.compact #draft { margin-block: 5px 8px }
-.compact #models { top: 44px }
-@media (max-width: 380px) {
-  #ideas svg { display: none }
-  #length button { padding: 0 8px }
-  #content.welcome { background-size: 46% auto }
-  .welcome #insight { max-width: 65% }
-}
-@media (max-width: 355px) {
-  #content, #controls { padding-inline: 12px }
-  header { padding-inline: 12px 6px; gap: 1px }
-  header img { width: 28px; height: 28px }
+@media (max-width: 340px) {
+  #content, #controls { padding-inline: 10px }
+  header { padding-inline: 10px 6px; gap: 1px }
   #picker { margin-left: 4px; padding-inline: 6px }
-  #length button { padding: 0 6px }
-  #apply { padding-inline: 4px; font-size: 12px }
-  #ideas button { padding-inline: 6px }
-  h1 { font-size: 21px }
-  #send, #apply.primary { padding-inline: 10px }
-  form { padding: 10px }
+  #ideas svg, #send.primary svg, #apply svg { display: none }
+  .toolbar button { padding-inline: 4px }
+  #send, #apply { padding-inline: 9px }
+  #revisions { gap: 0 }
+  #insert { padding-inline: 9px }
 }
-@media (max-width: 309px) {
-  #length button { padding: 0 5px }
-  .toolbar { flex-wrap: wrap }
-  #send { width: 34px; padding: 0 }
-  #send span, header strong, #copy svg, #insert svg, #apply.primary svg { display: none }
-  #content.welcome { background: none }
-  .welcome #insight { max-width: none }
-  .draftBar { padding-inline: 8px; gap: 3px }
-  #revisions .icon { width: 20px }
+@media (max-width: 305px) {
+  #insert svg, #edit span, #copy span, header strong { display: none }
+  .toolbar, footer { flex-wrap: wrap }
+  #revisions .icon { width: 22px }
+  #count #ring { display: none }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::after { transition: none !important; animation: none !important }
@@ -377,13 +358,18 @@ dialog .row { gap: 8px }
 
 
 .locked :is(main,#controls,#history,#reset,#picker) { display:none !important }
-body:not(.locked) #account { display:none }
 .locked { overflow:auto }
-#account { flex:none; padding:12px 22px 22px; color:var(--body) }
+#account { flex:none; padding:12px 16px 16px; color:var(--body) }
 #account h1 { font-size:21px; letter-spacing:-.6px; color:var(--ink); margin-bottom:7px }
-#login { width:100%; background:var(--ink); color:var(--surface); margin:21px 0 10px; min-height:44px; font-size:14px; gap:10px }
+#sharing { margin-top:10px; font-size:13px }
+#login { width:100%; background:var(--ink); color:var(--surface); margin:14px 0 8px; min-height:40px; font-size:14px; gap:10px }
 #login:hover { opacity:.88 }
 #authStatus, #session { font-size:13px; color:var(--sub) }
 #account small, #session { display:flex; border-top:1px solid var(--line); margin-top:16px; padding-top:12px }
 #account small { color:var(--sub); font-size:12px }
-#logout { color:var(--blue) }
+#logout { color:var(--blue); padding-inline:4px; font-size:12px }
+
+#planLabel { color:var(--sub); font-size:12px; margin-top:12px }
+#planLabel:not([hidden]) + #session { margin-top:4px; border:0; padding:0 }
+a { color:var(--blue); text-underline-offset:2px }
+#usageError { flex:none }

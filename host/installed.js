@@ -1,0 +1,5 @@
+const path=require('node:path')
+const {vault}=require('./session')
+const companion=require('./companion')
+const folder=path.join(process.env.LOCALAPPDATA,WELLPUT_FOLDER,'ChatGPT')
+require('./native')(companion(vault(folder)))

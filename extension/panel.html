@@ -9,10 +9,10 @@
 </head>
 <body class="locked">
   <header>
-    <img src="mark.svg" width="32" height="32" alt="" draggable="false">
+    <img src="mark.svg" width="26" height="26" alt="" draggable="false">
     <strong>Wellput</strong>
     <button id="picker" popovertarget="models" aria-label="Choose model" disabled>
-      <span id="modelName">Default</span>
+      <span id="modelName">ChatGPT</span>
       <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
     </button>
     <span class="spacer"></span>
@@ -27,54 +27,69 @@
     </button>
   </header>
 
-  <section id="account" aria-labelledby="welcomeTitle">
-    <h1 id="welcomeTitle">Connect Wellput to ChatGPT</h1>
-    <p>Use your Codex allowance to write posts and replies. When you send a request, Wellput shares the post, your notes and draft, and recent conversation with Codex.</p>
+  <section id="account" aria-labelledby="welcomeTitle" hidden>
+    <h1 id="welcomeTitle">Connect Wellput</h1>
+    <p id="sharing">Requests use your Codex allowance and share the post, notes, draft and recent conversation with Codex.</p>
     <button id="login" disabled>Sign in with ChatGPT <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
     <p id="authStatus" role="status">Checking your sign-in…</p>
-    <small>Only Wellput signs in. Your desktop Codex session stays separate.</small>
+    <small>Your desktop Codex session stays separate.</small>
   </section>
   <main>
     <div id="content">
       <div class="context">
-        <svg viewBox="0 0 24 24"><path d="m10 5-7 6 7 6M4 11h9a8 8 0 0 1 8 8"/></svg>
+        <svg id="replyIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 6 7 6M4 11h9a8 8 0 0 1 8 8"/></svg>
         <span id="target">No post selected</span>
         <span class="spacer"></span>
+        <label id="count" for="length">
+          <svg id="ring" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle id="progress" cx="10" cy="10" r="8" pathLength="100"/></svg>
+          <span id="meter"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          <select id="length" aria-label="Draft length">
+            <option value="140">Short · 140</option>
+            <option value="280">Medium · 280</option>
+            <option value="25000">Max · 25,000</option>
+          </select>
+        </label>
         <button id="return" hidden>
           <svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Back
         </button>
       </div>
+      <div id="live" class="row" hidden>
+        <button id="source" title="Focus the X composer. Wellput uses its latest text.">
+          <span id="sourceLabel" role="status">Editing in X</span>
+        </button>
+        <span class="spacer"></span>
+        <button id="undo" title="Undo the last Wellput edit in X" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v7h7M4 12a8 8 0 1 1 2 6"/></svg>Undo
+        </button>
+        <button id="versions" aria-controls="card" aria-expanded="false" hidden>
+          Drafts<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
       <div id="thread" role="region" aria-label="Conversation" hidden></div>
       <section id="card" aria-label="Your draft" hidden>
-        <div class="draftBar">
-          <h2 id="draftTitle">Draft</h2>
+        <div id="draft" tabindex="0" dir="auto"></div>
+        <textarea id="editor" aria-label="Edit draft" aria-describedby="meter" dir="auto" hidden></textarea>
+        <p id="excess" role="status" hidden></p>
+        <footer id="actions">
           <div id="revisions">
             <button id="back" class="icon" title="Previous draft" aria-label="Previous draft"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
             <span id="version"></span>
             <button id="next" class="icon" title="Next draft" aria-label="Next draft"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
           </div>
-          <span class="spacer"></span>
-          <div id="count">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><circle id="progress" cx="10" cy="10" r="8" pathLength="100"/></svg>
-            <span id="meter"></span>
-          </div>
-        </div>
-        <div id="draft" tabindex="0" dir="auto"></div>
-        <textarea id="editor" aria-label="Edit draft" aria-describedby="meter" dir="auto" hidden></textarea>
-        <p id="excess" role="status" hidden></p>
-        <footer id="actions">
-          <button id="edit" title="Edit draft">
-            <svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 15 16.5 2.5a1.4 1.4 0 0 1 2 0l3 3a1.4 1.4 0 0 1 0 2L9 20l-6 1z"/></svg>Edit
+          <button id="edit" title="Edit draft" aria-label="Edit draft">
+            <svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 15 16.5 2.5a1.4 1.4 0 0 1 2 0l3 3a1.4 1.4 0 0 1 0 2L9 20l-6 1z"/></svg><span>Edit</span>
           </button>
-          <span class="spacer"></span>
-          <button id="copy" aria-live="polite">
+          <button id="copy" aria-live="polite" title="Copy draft" aria-label="Copy draft">
             <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 4a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2"/></svg>
             <span>Copy</span>
           </button>
-          <button id="insert" class="primary" title="Put this draft in the X composer for review" disabled>
-            <svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg>Apply
+          <span class="spacer"></span>
+          <button id="insert" class="primary" title="Put this draft in the X composer for review" aria-live="polite" disabled>
+            <svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Insert in X</span>
           </button>
         </footer>
+        <p id="connectHint" hidden>Click the reply box on X to insert your draft.</p>
         <footer id="editActions" hidden>
           <span class="spacer"></span>
           <button id="cancelEdit">Cancel</button>
@@ -83,9 +98,18 @@
       </section>
 
       <div id="insight" role="status">
-        <h1 id="title">What’s your take?</h1>
-        <svg id="spark" viewBox="0 0 24 24" hidden><path d="M10 3c1.6 7.4 2.6 8.4 10 10-7.4 1.6-8.4 2.6-10 10-1.6-7.4-2.6-8.4-10-10 7.4-1.6 8.4-2.6 10-10ZM19 0q.8 4.2 5 5-4.2.8-5 5-.8-4.2-5-5 4.2-.8 5-5Z"/></svg>
+        <svg id="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3c1.6 7.4 2.6 8.4 10 10-7.4 1.6-8.4 2.6-10 10-1.6-7.4-2.6-8.4-10-10 7.4-1.6 8.4-2.6 10-10ZM19 0q.8 4.2 5 5-4.2.8-5 5-.8-4.2-5-5 4.2-.8 5-5Z"/></svg>
         <div id="note" dir="auto"></div>
+      </div>
+      <div id="ideas" hidden>
+        <button type="button" id="challenge">
+          <svg viewBox="0 0 24 24"><path d="M3 7h15m-4-4 4 4-4 4m7 6H6m4 4-4-4 4-4"/></svg>
+          <span>Push back</span>
+        </button>
+        <button type="button" id="angles">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.3 5.7L8 16l2.3-5.7Z"/></svg>
+          <span>Explore angles</span>
+        </button>
       </div>
     </div>
   </main>
@@ -93,18 +117,20 @@
   <div id="controls">
     <div id="notice" hidden>
       <div id="error" role="alert"></div>
+      <a id="usageError" href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer" hidden>Manage usage</a>
       <button id="dismiss" class="icon" title="Dismiss" aria-label="Dismiss error">
         <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
       </button>
     </div>
     <form>
-      <textarea rows="2" id="message" aria-label="Message Wellput" dir="auto" placeholder="Type an idea or ask a question…" disabled></textarea>
+      <textarea rows="1" id="message" aria-label="Message Wellput" dir="auto" placeholder="Add an idea or ask a question…" disabled></textarea>
       <div class="toolbar">
-        <div id="length" aria-label="Draft length" role="group">
-          <button type="button" value="140">Short</button>
-          <button type="button" value="280">Medium</button>
-          <button type="button" value="25000">Max</button>
-        </div>
+        <button type="button" id="grammar" title="Check grammar and spelling" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16 9 3l5 11M5 12h7m-2 6 3 3 9-10"/></svg>Proofread
+        </button>
+        <button type="button" id="ideasToggle" aria-expanded="false" aria-controls="ideas" title="Explore ideas without changing the draft">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4"/></svg>Ideas
+        </button>
         <span class="spacer"></span>
         <button type="button" id="apply" hidden>
           <span>Draft this</span>
@@ -116,19 +142,6 @@
         </button>
       </div>
     </form>
-    <div id="ideas" hidden>
-      <button type="button" id="challenge">
-        <svg viewBox="0 0 24 24"><path d="M3 7h15m-4-4 4 4-4 4m7 6H6m4 4-4-4 4-4"/></svg>
-        <span>Push back</span>
-      </button>
-      <button type="button" id="angles">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.3 5.7L8 16l2.3-5.7Z"/></svg>
-        <span>Explore angles</span>
-      </button>
-      <button type="button" id="grammar" title="grammar/spelling" aria-label="grammar/spelling" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
-      </button>
-    </div>
   </div>
 
   <div id="models" popover>
@@ -147,17 +160,18 @@
       <input type="range" id="effort" min="0" step="1" aria-describedby="hint">
       <p id="hint"></p>
     </div>
-    <div class="row" id="session"><span>ChatGPT</span><span class="spacer"></span><button id="logout">Sign out of Wellput</button></div>
+    <div id="planLabel">Using ChatGPT plan</div>
+    <div class="row" id="session"><a id="usage" href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a><span class="spacer"></span><button id="logout">Sign out of Wellput</button></div>
   </div>
 
   <dialog id="clearDialog" aria-labelledby="clearTitle" aria-describedby="clearDetail">
     <h2 id="clearTitle">Start fresh?</h2>
-    <p id="clearDetail">This clears your conversation and drafts for this post. Your text on X stays as it is.</p>
+    <p id="clearDetail">Clear this conversation and its drafts? Your text on X stays intact.</p>
     <div class="row"><span class="spacer"></span><button id="cancelClear">Cancel</button><button id="clear">Clear</button></div>
   </dialog>
   <dialog id="replaceDialog" aria-labelledby="replaceTitle" aria-describedby="replaceDetail">
     <h2 id="replaceTitle">Replace your edits?</h2>
-    <p id="replaceDetail">Your text on X has changed. Applying this draft will replace what’s in the composer.</p>
+    <p id="replaceDetail">You edited the text on X. Replace it with this draft?</p>
     <div class="row"><span class="spacer"></span><button id="keep">Keep edits</button><button id="replace" class="primary">Replace</button></div>
   </dialog>
   <script src="count.js"></script>

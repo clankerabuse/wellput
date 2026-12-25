@@ -10,6 +10,10 @@ const fresh = () => ({limit:280, turns:[], versions:[], index:-1, message:''})
 const save = () => chrome.storage.session.set({[key]:state})
 const current = () => state.versions[state.index]
 const editing = () => state.edit !== undefined
+const inX = () => !!context?.canInsert
+const xText = () => context?.notes || ''
+const changedInX = () => inX() && state.lastNotes !== undefined && xText() !== (state.applied ?? state.lastNotes)
+const previewing = () => !!current() && (!inX() || state.review || editing())
 
 function focusInput() {
   if (context && !busy && !document.hidden) {
@@ -21,9 +25,12 @@ function minimize() {
 }
 $('collapse').hidden = !floating
 function sizeFrame() {
-  if (!state || suspended) return
-  const height = [header, $('account'), $('content'), $('controls')].reduce((sum, el) => sum + el.getBoundingClientRect().height, 0)
-  parent.postMessage({height:Math.ceil(height)}, '*')
+  // The first height message reveals the bubble. Wait for the session check.
+  if (!state || suspended || connected === undefined) return
+  const content = [header, $('account'), $('content'), $('controls')].reduce((sum, el) => sum + el.getBoundingClientRect().height, 0)
+  // The model menu can be taller than the entire empty composer.
+  const height = Math.max(content, $('models').getBoundingClientRect().bottom + 12)
+  parent.postMessage({height:Math.ceil(height), target:context?.id}, '*')
 }
 if (floating) {
   document.documentElement.classList.add('floating')
@@ -35,7 +42,7 @@ if (floating) {
   }
   // Measure the contents, not the constrained scrollport. This lets the frame
   // shrink again after a long answer, even when the host window is small.
-  const parts = [header, $('account'), $('content'), $('controls')]
+  const parts = [header, $('account'), $('content'), $('controls'), $('models')]
   const resize = new ResizeObserver(sizeFrame)
   parts.forEach(part => resize.observe(part, {box:'border-box'}))
 }
@@ -56,13 +63,16 @@ document.addEventListener('keydown', e => {
     if (!e.repeat) minimize()
   }
   if (e.key === 'Escape') {
-    if (!$('thread').hidden) closeThread()
+    if (!$('ideas').hidden) toggleIdeas(false)
+    else if (!$('thread').hidden) closeThread()
+    else if (inX() && state.review && !editing()) $('versions').click()
     else minimize()
   }
 })
 function showError(message = '') {
   $('notice').hidden = !message
   $('error').textContent = message
+  $('usageError').hidden=true
 }
 $('dismiss').onclick = () => { showError(); focusInput() }
 
@@ -82,9 +92,9 @@ function showLevel(){
 }
 function showModel(effort){
   const model=selected()
-  $('modelName').textContent=model?.name||'Default'
+  $('modelName').textContent=model?.name||'ChatGPT'
   $('picker').title='Choose model · '+$('modelName').textContent
-  $('description').textContent=catalogError||model?.description||'Let Codex choose the model and reasoning level.'
+  $('description').textContent=catalogError||model?.description||'Use the default ChatGPT model and reasoning level.'
   if(model){
     $('effort').max=Math.max(0,model.levels.length-1)
     $('effort').value=Math.max(0,model.levels.findIndex(l=>l.effort===(effort||model.standard)))
@@ -98,49 +108,73 @@ async function loadModels() {
   const {choice}=await chrome.storage.local.get('choice')
   if(choice?.model)$('modelName').textContent='Loading…'
   const result=await chrome.runtime.sendNativeMessage('local.wellput.writer',{type:'models'}).catch(()=>null)
+  if(!connected)return
+  if(result?.signedIn===false)return authenticate('status')
   models=result?.models||[]
-  catalogError = models.length ? '' : 'Couldn’t load models. You can still use Default.'
+  catalogError = models.length ? '' : result?.error || 'Couldn’t load models. Try again.'
   $('retryModels').hidden = !!models.length
   $('model').disabled = !models.length
-  $('model').options.length=1
+  $('model').replaceChildren(new Option('Default',''))
   for(const model of models)$('model').add(new Option(model.name,model.id))
   if(models.some(m=>m.id===choice?.model))$('model').value=choice.model
   showModel(choice?.effort)
   $('picker').disabled=false
 }
 let ready
-let connected = false, loginAction = 'status'
-const promptText = 'OpenAI will open in your browser. Enter your password only on OpenAI’s site.'
+let shared=false
+let connected, signing=false, direct=false, ownChange
+const accountNote=$('account').querySelector('small')
 async function authenticate(type) {
-  const button = $('login')
-  const status = $('authStatus')
-  button.disabled = $('logout').disabled = true
-  if(type==='login') status.textContent='Finish signing in with OpenAI in your browser. This panel will update automatically.'
-  const result = await chrome.runtime.sendNativeMessage('local.wellput.writer',{type}).catch(()=>null)
-  button.disabled = $('logout').disabled = false
-  if(type==='logout' && result?.signedIn!==false) {
+  if(signing)return
+  signing=true
+  const button=$('login'), status=$('authStatus')
+  button.disabled=$('logout').disabled=true
+  if(type==='login')status.textContent='Finish signing in with OpenAI in your browser.'
+  const result=await chrome.runtime.sendNativeMessage('local.wellput.writer',{type}).catch(()=>null)
+  signing=false
+  button.disabled=$('logout').disabled=false
+  if(type==='logout' && result?.signedIn!==false){
     $('models').hidePopover()
     showError('Couldn’t sign out of Wellput. Try again.')
     return
   }
-  connected = result?.signedIn===true
+  if(type==='status'){direct=!!result?.plan;shared=!!result?.shared}
+  $('logout').textContent=shared?'Disconnect Wellput':'Sign out of Wellput'
+  connected=result?.signedIn===true
+  $('account').hidden=connected
+  $('planLabel').hidden=$('usage').hidden=!direct
   document.body.classList.toggle('locked',!connected)
-  if(connected) {
-    ready = loadModels()
-    if(state) focusInput()
+  if(connected){
+    ready=loadModels()
+    if(state)focusInput()
   } else {
     $('models').hidePopover()
-    loginAction = result?.signedIn===false ? 'login' : 'status'
-    button.firstChild.textContent = result?.signedIn===false ? 'Sign in with ChatGPT ' : 'Check connection '
-    status.textContent = result?.signedIn!==false
-      ? result?.error || 'Can’t reach Wellput’s Windows helper. Run setup.ps1 and reload Wellput.'
-      : type==='login' ? 'Sign-in didn’t finish. Try again when you’re ready.' : promptText
+    const missing=result?.signedIn!==false
+    $('welcomeTitle').textContent=missing?'Finish setting up Wellput':'Connect ChatGPT'
+    $('sharing').textContent=missing?'Run one terminal command to connect your local Codex CLI.':direct?
+      'Writing uses your ChatGPT plan or credits. Wellput sends your draft, instructions, source post and recent conversation to OpenAI.':
+      'Requests use your Codex allowance and share the post, notes, draft and recent conversation with Codex.'
+    accountNote.textContent=missing?'Requires Node.js 20+ and Codex CLI.':direct?'Wellput never publishes for you.':'Your desktop Codex session stays separate.'
+    button.firstChild.textContent=missing?'Open setup ':'Sign in with ChatGPT '
+    button.onclick=missing||direct?()=>chrome.runtime.openOptionsPage():()=>authenticate('login')
+    status.textContent=result?.error||result?.warning||(missing?'':type==='login'?'Sign-in didn’t finish. Please try again.':'Sign in on OpenAI’s site in your browser.')
+    if(shared){
+      accountNote.textContent='Disconnecting Wellput keeps Codex signed in.'
+      button.firstChild.textContent=result.disconnected?'Reconnect Wellput ':'Check Codex login '
+      status.textContent=result.disconnected?'Use your local Codex session.':'Run codex login in your terminal and sign in with ChatGPT.'
+    }
     button.focus({preventScroll:true})
   }
-  if(floating) sizeFrame()
+  if(type!=='status'){
+    ownChange=crypto.randomUUID()
+    await chrome.storage.local.set({connectionChange:ownChange})
+  }
+  if(floating)sizeFrame()
 }
-$('login').onclick=()=>authenticate(loginAction)
-$('logout').onclick=()=>{if(!busy) authenticate('logout')}
+$('logout').onclick=()=>{if(!busy)authenticate('logout')}
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area==='local'&&changes.connectionChange&&changes.connectionChange.newValue!==ownChange)authenticate('status')
+})
 authenticate('status')
 $('retryModels').onclick = () => { ready = loadModels() }
 $('model').onchange=()=>{showModel();chrome.storage.local.set({choice:preference()})}
@@ -175,6 +209,7 @@ function renderThread() {
   requestAnimationFrame(() => { main.scrollTop = main.scrollHeight })
 }
 function toggleThread(show) {
+  $('ideas').hidden = true
   $('thread').hidden = !show
   $('return').hidden = !show
   $('history').setAttribute('aria-expanded', String(show))
@@ -193,7 +228,7 @@ $('history').onclick = () => {
   render()
 }
 
-// These cues run locally. Only a click or send passes text to Codex.
+// These cues run locally. Only a click or send passes text to the ChatGPT service.
 const cues=[
   [/\b(shorter|shorten|concise|trim|cut|tighten|too long|brief)\b/i,'Find what to cut','Keep the core point'],
   [/\b(harsh|aggressive|rude|softer|soften|polite|kinder|gentler|hostile)\b/i,'Flag harsh wording','Find common ground'],
@@ -207,9 +242,9 @@ const cues=[
   [/\?|^(why|how|what|could|should|is|can)\b/i,'Check the premise','Sharpen the question']
 ]
 function renderIdeas(){
-  const message=state.message.trim()
+  const message=state.message.trim() || (changedInX() ? xText().trim() : '')
   const cue=message && cues.find(([pattern])=>pattern.test(message))
-  const prior=current()||state.turns.at(-1)
+  const prior=changedInX() ? undefined : current()||state.turns.at(-1)
   const labels=cue?cue.slice(1):message && !prior?.challenge
     ? ['Test my point','Find my main idea']
     : [prior?.challenge,prior?.angle]
@@ -226,29 +261,42 @@ function renderIdeas(){
   })
 }
 
+function toggleIdeas(show) {
+  $('ideas').hidden = !show
+  render()
+  if (show) requestAnimationFrame(() => { main.scrollTop = main.scrollHeight })
+  else focusInput()
+}
+$('ideasToggle').onclick = () => toggleIdeas($('ideas').hidden)
+
 function renderCount() {
-  const text = editing() ? state.edit : current()?.draft || ''
+  const text = editing() ? state.edit : previewing() ? current().draft : xText()
   const n = weights.count(text.trim())
   const extra = n - state.limit
-  $('meter').textContent = format(n) + ' / ' + format(state.limit)
-  $('count').title = format(Math.abs(extra)) + (extra > 0 ? ' over the limit' : ' weighted characters left')
+  const counted = n > 0 || !!current()
+  $('ring').toggleAttribute('hidden', !counted)
+  $('meter').textContent = counted ? format(n) + ' / ' + format(state.limit) : format(state.limit) + ' chars'
+  $('count').title = counted ? format(Math.abs(extra)) + (extra > 0 ? ' over the limit' : ' weighted characters left') : 'Draft length'
   $('count').classList.toggle('over', extra > 0)
   $('count').classList.toggle('near', extra <= 0 && n >= state.limit * .9)
   $('progress').style.strokeDasharray = Math.min(100, 100*n/state.limit) + ' 100'
   $('excess').hidden = extra <= 0
-  $('excess').textContent = extra > 0 ? format(extra) + (extra === 1 ? ' character' : ' characters') + ' over the limit' : ''
+  $('excess').textContent = extra > 0 ? format(extra) + ' over the limit' : ''
   $('saveEdit').disabled = !text.trim() || text.trim() === current()?.draft
   return extra > 0
 }
 function renderComposer() {
   const hasText = !!state.message.trim()
-  const label = hasText ? 'Send' : current() ? 'Redraft' : context?.kind ? 'Draft post' : 'Draft reply'
+  const label = hasText ? 'Send' : inX() && xText().trim() ? 'Rewrite' :
+    !inX() && current() ? 'Redraft' : context?.kind ? 'Draft post' : 'Draft reply'
+  $('reset').hidden = !state.turns.length && !current() && !hasText
+  $('send').classList.toggle('primary', busy || hasText || !previewing())
   form.classList.toggle('oneAction', !busy && !hasText && !$('apply').hidden)
   $('apply').classList.toggle('primary', form.classList.contains('oneAction'))
   $('send').firstElementChild.textContent = label
-  $('send').title = busy ? 'Waiting for Wellput' : !hasText && !current() && !state.turns.length
-    ? 'Draft from your X composer (Enter)' : label + ' (Enter)'
-  $('send').setAttribute('aria-label', $('send').title)
+  $('send').title = busy ? 'Waiting for Wellput' : label === 'Rewrite'
+    ? 'Rewrite the current text in X (Enter)' : label + ' (Enter)'
+  $('send').setAttribute('aria-label', busy ? 'Waiting for Wellput' : label)
   renderIdeas()
 }
 function render() {
@@ -256,10 +304,12 @@ function render() {
   const last = state.turns.at(-1)
   const history = !$('thread').hidden
   const edit = editing()
-  const welcome = !last && !v
   const over = renderCount()
+  const preview = previewing()
+  const shorten = inX() && preview ? weights.count(xText().trim()) > state.limit : over
+  const locked = busy || applying
   document.body.classList.toggle('busy', busy)
-  $('content').classList.toggle('welcome', welcome)
+  $('replyIcon').toggleAttribute('hidden', !!context?.kind || !context)
   $('target').replaceChildren('No post selected')
   if (context?.kind === 'post') $('target').replaceChildren('New post')
   else if (context) {
@@ -268,11 +318,20 @@ function render() {
     $('target').replaceChildren(context.kind === 'quote' ? 'Quoting ' : 'Replying to ', author)
   }
   $('history').hidden = !last || edit
-  $('logout').disabled = busy
-  $('reset').disabled = busy || edit || !context
+  $('logout').disabled = busy || signing
+  $('reset').disabled = locked || edit || !context
   if (history) renderThread()
-  $('card').hidden = !v || history
-  $('draftTitle').textContent = edit ? 'Edit draft' : 'Draft'
+  $('live').hidden = !inX() || history || edit || (!v && !xText().trim())
+  $('sourceLabel').textContent = !xText().trim() ? 'X is empty' :
+    changedInX() ? 'Using your X edits' : state.undo !== undefined && state.applied === xText() ? 'Updated in X' : 'Editing in X'
+  $('undo').hidden = state.undo === undefined || state.applied !== xText()
+  $('versions').hidden = !v
+  $('versions').setAttribute('aria-expanded', String(!!preview))
+  for (const button of $('live').querySelectorAll('button')) button.disabled = locked
+  $('card').hidden = !preview || history
+  $('connectHint').textContent = !inX() ? 'Click the reply box on X to insert your draft.' :
+    state.reviewHint || 'Preview only. New requests use the text in X.'
+  $('connectHint').hidden = !floating || edit
   $('editor').hidden = $('editActions').hidden = !edit
   $('draft').hidden = $('actions').hidden = edit
   if ($('draft').textContent !== (v?.draft || '')) {
@@ -283,46 +342,48 @@ function render() {
   if (edit) $('editor').value = state.edit
   $('version').textContent = v ? (state.index+1) + ' / ' + state.versions.length : ''
   $('revisions').hidden = state.versions.length < 2 || edit
-  $('back').disabled = busy || state.index <= 0
-  $('next').disabled = busy || state.index >= state.versions.length - 1
-  $('edit').disabled = busy || !v
+  $('back').disabled = locked || state.index <= 0
+  $('next').disabled = locked || state.index >= state.versions.length - 1
+  $('edit').disabled = locked || !v
   $('copy').disabled = !v
   $('insert').disabled = applying || busy || !v || over || !context?.canInsert
-  $('insert').title = !context?.canInsert ? 'Focus the X composer to apply this draft' :
+  $('insert').title = !context?.canInsert ? 'Click the reply box on X first' :
     over ? 'Shorten the draft or raise the limit first' : 'Put this draft in the X composer for review'
 
   // A previous revision should show its own note, even after a later rewrite.
   const otherRevision = v && last?.versionId && last.versionId !== v.id
-  const insight = busy ? (welcome ? 'You can minimize Wellput while you wait.' : 'Thinking it through…') :
-    !context ? 'Open a post on X to start writing.' :
-    welcome && floating && !context.canInsert ? 'Add your thoughts here to draft a reply.' :
-    welcome ? 'Add your thoughts here or use what you’ve typed on X.' :
+  const discussion = !otherRevision && last?.action === 'discuss'
+  const showFeedback = !otherRevision && !changedInX() && last?.unchanged
+  const insight = busy ? 'Thinking…' : !context ? 'Open a post on X to start writing.' :
     otherRevision ? v.note : last?.assistant || v?.note
-  $('insight').hidden = edit || (!busy && history) || !insight
-  $('spark').toggleAttribute('hidden', welcome)
-  $('title').hidden = !welcome
-  $('title').textContent = busy ? 'Thinking…' : context ? 'What’s your take?' : 'Ready to reply?'
+  if (busy || edit || history || !context) $('ideas').hidden = true
+  $('ideasToggle').hidden = history
+  $('ideasToggle').setAttribute('aria-expanded', String(!$('ideas').hidden))
+  // Keep answers in view. Optional draft commentary lives with the suggestions.
+  $('insight').hidden = edit || history || !insight ||
+    (v && !busy && !discussion && !showFeedback && ($('ideas').hidden || changedInX()))
   $('note').textContent = insight || ''
   $('controls').hidden = edit || !context
-  for (const button of $('length').children) {
-    button.setAttribute('aria-pressed', Number(button.value) === state.limit)
-    button.title = format(+button.value) + ' weighted characters'
-    button.setAttribute('aria-label', button.textContent + ', ' + button.title)
-    button.disabled = busy || !context
-  }
-  $('apply').hidden = !over && (otherRevision || last?.action !== 'discuss')
-  $('apply').firstElementChild.textContent = over ? 'Shorten' : 'Draft this'
-  $('apply').title = over ? 'Shorten the selected draft to fit' : 'Write a draft based on our discussion'
-  $('ideas').hidden = !context
-  $('message').placeholder = last ? 'Ask for an edit or talk it through…' : 'Type an idea or ask a question…'
+  $('count').hidden = history || !context
+  $('length').value = state.limit
+  $('length').disabled = locked || !context
+  $('apply').hidden = !shorten && !discussion
+  $('apply').firstElementChild.textContent = shorten ? 'Shorten' : 'Draft this'
+  $('apply').title = shorten ? (inX() ? 'Shorten the text in X' : 'Shorten this draft to fit') : 'Write a draft based on our discussion'
+  $('apply').onclick = () => send('draft', shorten
+    ? 'Shorten the current draft to fit.' : 'Write my draft around the specific new point we just worked out.')
+  $('grammar').title = inX() && xText().trim() ? 'Proofread the text in X' : 'Check grammar and spelling'
+  $('message').placeholder = inX() && xText().trim() ? 'How should I change it?' :
+    !inX() && v ? 'Ask for changes…' : last ? 'Ask a follow-up…' : 'Add an idea or ask a question…'
   $('message').value = state.message
   $('message').readOnly = busy
   $('message').disabled = !context
-  for (const el of document.querySelectorAll('#send,#apply,#ideas button')) el.disabled = busy || !context
+  for (const el of document.querySelectorAll('.toolbar button,#ideas button')) el.disabled = locked || !context
   renderComposer()
 }
 
-// Runs in the current X tab. Only collect text on explicit user action.
+// The connected editor drives local UI. Only an explicit request reads the
+// source post or sends text to ChatGPT.
 function inspectReply(includeText,floating=false){
   const status=path=>path.match(/^\/(\w+|i\/web)\/status\/(\d+)(?:\/|$)/)
   const visible=el=>el.getClientRects().length>0
@@ -330,12 +391,14 @@ function inspectReply(includeText,floating=false){
   const active=floating?globalThis.wellputComposer?.():null
   // Without a tracked composer, use the URL and leave unrelated editors alone.
   const box=floating?active?.box:boxes.find(b=>b.closest('[role="dialog"]'))||boxes[0]
+  // An already-open tab may still have the previous content script.
+  const notes=()=>active?.read?.() ?? box?.innerText.trim() ?? ''
   if (active?.kind) {
     const {kind, card, target:id} = active
     const author = card?.querySelector('[data-testid="User-Name"]')?.innerText.match(/@\w+/)?.[0]
       || card?.querySelector('a[href*="/status/"]')?.pathname.match(/^\/(\w+)\/status/)?.[1]?.replace(/^/, '@')
-    const result = {id, kind, canInsert:true, author:kind === 'quote' ? author || 'this post' : ''}
-    if (includeText) result.notes = box.innerText.trim()
+    const result = {id, kind, canInsert:true, editorId:active.editorId, author:kind === 'quote' ? author || 'this post' : ''}
+    if (includeText) result.notes = notes()
     if (includeText === true && card) result.text = card.querySelector('[data-testid="tweetText"]')?.innerText.trim()
     return result
   }
@@ -353,9 +416,9 @@ function inspectReply(includeText,floating=false){
   if(active&&id!==active.target)return null
   const card=cards.find(c=>permalink(c)?.[2]===id)
   const handle=card?.querySelector('[data-testid="User-Name"]')?.innerText.match(/@\w+/)?.[0]
-  const result={id,author:handle||(name==='i'||name==='i/web'?'this post':'@'+name),canInsert:!!active}
+  const result={id,author:handle||(name==='i'||name==='i/web'?'this post':'@'+name),canInsert:!!active,editorId:active?.editorId}
   if(!includeText)return result
-  result.notes=box?.innerText.trim()||''
+  result.notes=notes()
   if(includeText==='reply'||!card||card.querySelector('[data-testid="tweet-text-show-more-link"]'))return result
   result.text=card.querySelector('[data-testid="tweetText"]')?.innerText.trim()
   return result
@@ -368,13 +431,20 @@ async function inspect(includeText=false){
 }
 
 async function load() {
-  if (busy || suspended || (floating && document.hidden)) return
+  if (busy || applying || suspended || (floating && document.hidden)) return
   const token = ++epoch
-  const next = await inspect().catch(() => null)
+  const next = await inspect(floating ? 'reply' : false).catch(() => null)
   const nextKey = next?.key || ''
-  if (token !== epoch || busy || (nextKey === key && next?.author === context?.author && next?.canInsert === context?.canInsert)) return
+  if (token !== epoch || busy || applying) return
+  if (nextKey === key && next?.author === context?.author && next?.canInsert === context?.canInsert) {
+    if (next?.notes !== context?.notes || next?.editorId !== context?.editorId) {
+      context = next
+      if ($('thread').hidden && !editing()) render()
+    }
+    return
+  }
   const saved = nextKey && (await chrome.storage.session.get(nextKey))[nextKey]
-  if (token !== epoch || busy) return
+  if (token !== epoch || busy || applying) return
   key = nextKey
   $('clearDialog').close()
   $('replaceDialog').close()
@@ -398,6 +468,8 @@ if (floating) window.addEventListener('message', async e => {
     $('models').hidePopover()
     $('clearDialog').close()
     $('replaceDialog').close()
+  } else if (e.data === 'wellput-input') {
+    await load()
   } else if (e.data === 'wellput-open') {
     suspended = false
     await load()
@@ -418,8 +490,7 @@ if (floating) window.addEventListener('message', async e => {
 chrome.tabs.onUpdated.addListener((id, info) => { if (info.url || info.status === 'complete') load() })
 // X can show and dismiss a reply dialog without changing the URL.
 setInterval(load, 1200)
-$('length').onclick = e => {
-  if (!e.target.value) return
+$('length').onchange = e => {
   state.limit = +e.target.value
   save()
   render()
@@ -428,10 +499,31 @@ $('length').onclick = e => {
 
 function selectVersion(index) {
   state.index = index
+  state.review = true
+  delete state.reviewHint
   toggleThread(false)
   showError()
   save()
   render()
+}
+$('versions').onclick = () => {
+  state.review = !state.review
+  delete state.reviewHint
+  save()
+  render()
+}
+$('source').onclick = async () => {
+  if (!inX()) return
+  const [frame] = await chrome.scripting.executeScript({
+    target:{tabId:await owner}, args:[context.id],
+    func:id => {
+      const active = globalThis.wellputComposer?.()
+      if (active?.target !== id) return false
+      active.box.focus()
+      return true
+    }
+  })
+  if (!frame?.result) await load()
 }
 $('next').onclick = () => selectVersion(state.index + 1)
 $('back').onclick = () => selectVersion(state.index - 1)
@@ -487,66 +579,107 @@ $('clear').onclick = () => {
 }
 
 // Run in the same isolated world as bubble.js. No page messages or system clipboard.
-async function fillReply(id,draft,expected){
+async function fillReply(id,draft,expected,editorId){
   const active=globalThis.wellputComposer?.()
   const changed={error:'The composer changed. Reopen Wellput in the right composer.'}
-  if(!active||active.target!==id)return changed
+  if(!active || active.target!==id || document.hidden || (editorId && active.editorId!==editorId))return changed
   const {box}=active
-  const read=()=>box.innerText.replace(/\r\n?/g,'\n').trim()
+  const read=(editor=active)=>editor.read?.() ?? editor.box.innerText.trim()
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+  const canonical=text=>text.normalize().replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ').replace(/[\u200b\ufeff]/g,'').trim()
+  // Layout can double a space or blank line. Only allow that latitude after
+  // a write, so a user's own spacing edits still trigger confirmation.
+  const displayed=text=>text.replace(/[ \t]+/g,' ').replace(/ *\n+ */g,'\n')
+  const wanted=canonical(draft)
+  const visibleDraft=displayed(wanted)
   const before=read()
-  if(before===draft)return {ok:true}
-  if(before&&before!==expected)return {confirm:before}
+  if(canonical(before)===wanted)return {ok:true,text:before,unchanged:true}
+  if(before!==expected)return {confirm:before}
   box.focus({preventScroll:true})
   if(document.activeElement!==box)return changed
   // Let controlled editors sync their selection before delivering plain text.
   const selection=getSelection()
   selection.selectAllChildren(box)
-  await new Promise(resolve=>setTimeout(resolve,40))
+  await wait(40)
   const current=globalThis.wellputComposer?.()
-  if(current?.box!==box||current.target!==id||document.activeElement!==box||
+  if(document.hidden||current?.box!==box||current.target!==id||document.activeElement!==box||
      read()!==before||!box.contains(selection.anchorNode)||!box.contains(selection.focusNode)||
      (before&&selection.isCollapsed))return changed
-  const data=new DataTransfer()
-  data.setData('text/plain',draft)
-  const unhandled=box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))
-  if(unhandled&&read()===before&&document.activeElement===box)
-    document.execCommand('insertText',false,draft)
-  await new Promise(resolve=>setTimeout(resolve,120))
-  return box.isConnected&&read()===draft?{ok:true}:{error:'Couldn’t verify the draft. Check X’s text box or use Copy.'}
+  if(!draft.trim()){
+    // Undo can restore an originally empty composer.
+    document.execCommand('delete',false)
+  }else{
+    const data=new DataTransfer()
+    data.setData('text/plain',draft)
+    const unhandled=box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))
+    if(unhandled&&read()===before&&document.activeElement===box)
+      document.execCommand('insertText',false,draft)
+  }
+  // X may commit a controlled paste several renders later. Only retry the
+  // read, never the paste. Preserve the actual text for the next edit check.
+  const deadline=performance.now()+1500
+  do {
+    await wait(80)
+    const editor=globalThis.wellputComposer?.()
+    if(!editor)continue
+    if(editor.target!==id)return changed
+    const text=read(editor)
+    if(text!==before && displayed(canonical(text))===visibleDraft)return {ok:true,text}
+  } while(performance.now()<deadline)
+  return {error:'Check the text in X. Use Copy if anything is missing.'}
 }
-async function applyDraft(expected) {
-  if (busy || applying || !context || !current() || editing()) return
-  const originalKey = key, version = current(), id = context.id
+async function writeComposer(snapshot, draft, expected) {
+  const [frame] = await chrome.scripting.executeScript({
+    target:{tabId:await owner}, func:fillReply, args:[snapshot.id, draft, expected, snapshot.editorId ?? null]
+  })
+  return frame.result || {error:'Couldn’t update X. Try Copy.'}
+}
+
+function recordWrite(before, after, undo = false) {
+  if (undo || (before === after && before !== state.applied)) delete state.undo
+  else if (before !== after) state.undo = before
+  state.applied = after
+  context.notes = after
+  state.review = false
+  delete state.reviewHint
+}
+
+// Explicitly restoring a revision can replace newer edits only after a
+// confirmation. Undo and automatic updates always leave newer text alone.
+async function applyDraft(expected, undo = false) {
+  if (busy || applying || !inX() || !current() || editing()) return
+  const draft = undo ? state.undo : current().draft
+  if (draft === undefined || (!undo && weights.count(draft) > state.limit)) return
+  const token = ++epoch
   applying = true
-  $('insert').disabled = true
   showError()
+  render()
   try {
-    const [frame] = await chrome.scripting.executeScript({
-      target:{tabId:await owner}, func:fillReply, args:[id, version.draft, expected ?? '']
-    })
-    if (key !== originalKey || version !== current()) return
-    const result = frame.result
-    if (result?.confirm) {
+    const result = await writeComposer(context, draft, expected)
+    if (suspended || token !== epoch) return
+    if (result.confirm !== undefined) {
+      if (undo) return
       $('replace').onclick = () => {
         $('replaceDialog').close()
-        if (key === originalKey && version === current()) applyDraft(result.confirm)
+        applyDraft(result.confirm)
       }
       $('replaceDialog').showModal()
       return
     }
-    if (!result?.ok) throw Error(result?.error || 'Couldn’t insert this draft. Try Copy.')
-    state.applied = version.draft
+    if (!result.ok) throw Error(result.error)
+    recordWrite(result.unchanged ? result.text : expected, result.text, undo)
     await save()
-    minimize()
   } catch (err) {
-    if (key === originalKey) showError(err.message)
+    if (!suspended && token === epoch) showError(err.message)
   } finally {
     applying = false
-    $('insert').disabled = busy || !current() || weights.count(current().draft) > state.limit
+    await load()
+    render()
   }
 }
 $('keep').onclick = () => $('replaceDialog').close()
-$('insert').onclick = () => applyDraft(state.applied ?? state.lastNotes)
+$('insert').onclick = () => applyDraft(state.applied ?? state.lastNotes ?? '')
+$('undo').onclick = () => applyDraft(state.applied, true)
 let copyTimer
 function clearCopyFeedback() {
   clearTimeout(copyTimer)
@@ -577,8 +710,6 @@ $('message').onkeydown = e => {
     $('send').click()
   }
 }
-$('apply').onclick = () => send('draft', !$('excess').hidden
-  ? 'Shorten the selected draft to fit.' : 'Write my draft around the specific new point we just worked out.')
 $('grammar').onclick = () => send('grammar')
 form.onsubmit = e => {
   e.preventDefault()
@@ -587,48 +718,52 @@ form.onsubmit = e => {
 }
 async function send(mode='auto',request=''){
   if(!connected||busy||applying||!context||editing())return
+  const token=++epoch
   showError()
   busy=true
   render()
   if(floating)parent.postMessage('wellput-busy','*')
   try{
-    const page=await inspect()
-    if(page?.key!==key)throw Error('The composer changed. Check the new post and send again.')
     const grammar=mode==='grammar'
     const message=state.message.trim()
-    const panelText=message||current()?.draft
-    const snapshot=grammar && panelText ? page : await inspect(grammar ? 'reply' : true)
-    if(snapshot?.key!==key)throw Error('The composer changed.')
+    // Always take a fresh snapshot, even when the debounced meter hasn't
+    // caught up with the most recent keystroke or the editor was cleared.
+    const snapshot=await inspect(grammar ? 'reply' : true)
+    if(snapshot?.key!==key || (inX() && !snapshot.canInsert) || token!==epoch)
+      throw Error('The composer changed. Check the new post and send again.')
     const original=snapshot.notes
+    const live=snapshot.canInsert
+    const working=live ? original.trim() : current()?.draft
+    const checkingX=grammar && live && !!working
     let payload, user
     if(grammar){
-      const draft=panelText||original
+      const draft=checkingX ? working : message || working || (!live && original)
       if(!draft)throw Error('Add text here or in X’s composer to check grammar.')
       payload={mode,draft}
-      user=[message,'Check grammar and spelling'].filter(Boolean).join('\n\n')
+      user=[!checkingX && message,'Check grammar and spelling'].filter(Boolean).join('\n\n')
     }else{
       if(!snapshot.kind&&!snapshot.text)throw Error('Open the full post on X and expand its text before replying.')
       const instruction=[message,request].filter(Boolean).join('\n')
-      if(!original&&!instruction&&!current()&&!state.turns.length)throw Error('Add your thoughts in X’s composer or here first.')
+      if(!original?.trim()&&!instruction&&!working)throw Error('Add an idea here or type in X first.')
       const source=snapshot.kind === 'post' ? undefined : {author:snapshot.author,text:snapshot.text}
       const history=state.turns.slice(-16).map(({user,assistant,action,replyNotes})=>({user,assistant,action,replyNotes}))
       if(!instruction)mode='draft'
-      payload={original,kind:snapshot.kind,source,draft:current()?.draft,instruction,history,mode,limit:state.limit}
+      payload={original,kind:snapshot.kind,source,draft:working,instruction,history,mode,limit:state.limit,live}
       user=instruction||(snapshot.kind ? 'Draft my post' : 'Draft my reply')
     }
     await ready
     const result=await chrome.runtime.sendNativeMessage('local.wellput.writer',{
       ...payload,...preference()
-    }).catch(()=>{throw Error('Couldn’t reach Codex. Run setup.ps1 and reload Wellput.')})
+    }).catch(async()=>{await authenticate('status');throw Error('Couldn’t reach the Wellput helper. Open setup to reconnect.')})
     if(result.error) {
       if(result.signedIn===false || result.error.includes('Codex could not finish')) await authenticate('status')
-      throw Error(result.error)
+      throw Object.assign(Error(result.error),{usage:result.usage})
     }
     const ideas=grammar ? {} : {challenge:result.challenge,angle:result.angle}
     const turn={user,assistant:result.note,action:result.action,...ideas}
+    if(grammar && result.draft===payload.draft)turn.unchanged=true
     if(original!==undefined){
-      delete state.applied
-      if(original&&original!==state.lastNotes)turn.replyNotes=original.slice(0,4000)
+      if(!grammar && original && original!==state.lastNotes)turn.replyNotes=original.slice(0,4000)
       state.lastNotes=original
     }
     state.turns=[...state.turns,turn].slice(-40)
@@ -639,13 +774,30 @@ async function send(mode='auto',request=''){
       Object.assign(current(), ideas)
     }
     turn.versionId = current()?.id
-    state.message = ''
+    if (!checkingX) state.message = ''
+    if (result.action === 'draft' && result.draft) {
+      // Keep a reviewable version when the target isn't available, the
+      // selected limit would be exceeded, or the user has moved on.
+      state.review = true
+      delete state.reviewHint
+      toggleThread(false)
+      if (live && !suspended && !document.hidden && token===epoch && weights.count(result.draft)<=state.limit) {
+        const write = await writeComposer(snapshot, result.draft, original).catch(() => null)
+        if (write?.ok) {
+          recordWrite(write.unchanged ? write.text : original, write.text)
+        } else {
+          state.reviewHint = write?.confirm !== undefined ? 'X changed while I worked. Your edits are intact.' :
+            write?.error || 'Check X before inserting this draft.'
+        }
+      }
+    }
     await save()
     if (result.action === 'discuss') {
       requestAnimationFrame(() => { if (state.turns.at(-1) === turn) main.scrollTop = main.scrollHeight })
     }
   } catch (err) {
     showError(err.message)
+    $('usageError').hidden=!err.usage
   } finally {
     busy = false
     if (floating) parent.postMessage('wellput-done', '*')

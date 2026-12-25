@@ -22,12 +22,12 @@
     .ready::after { bottom:-2px; right:-2px; width:9px; height:9px; background:#19bf84; border-color:light-dark(white,#1e2333) }
     @keyframes spin { to { transform:rotate(360deg) } }
     iframe {
-      border-radius:22px;
+      border-radius:17px;
       box-shadow:0 0 0 1px light-dark(#1b27521e,#ffffff26),0 16px 60px -8px #0b163d38,0 4px 14px #10193912;
       background:Canvas; opacity:0; transform:scale(.84);
       transition:opacity .14s ease-in, transform .18s cubic-bezier(.45,0,.8,.4), display .18s allow-discrete;
     }
-    iframe[hidden] { pointer-events:none }
+    iframe[hidden], iframe:not(.loaded) { pointer-events:none }
     iframe.loaded:not([hidden]) {
       opacity:1; transform:scale(1);
       transition:opacity .14s ease-out, transform .34s cubic-bezier(.2,1.5,.35,1);
@@ -51,10 +51,42 @@
   const url = chrome.runtime.getURL('panel.html')
   const origin = new URL(url).origin
   const post = data => frame?.contentWindow.postMessage(data, origin)
-  let frame, connected = false, open = false, position, anchor, contentHeight = 403, box, target, theme
+  const panelWidth = 356
+  let frame, connected = false, open = false, position, anchor, contentHeight = 188, box, target, theme
   let busyTarget, readyTarget
   const selector='[data-testid^="tweetTextarea_"][contenteditable="true"],[data-testid^="tweetTextarea_"] [contenteditable="true"]'
   const status=path=>path?.match(/^\/(?:\w+|i\/web)\/status\/(\d+)(?:\/|$)/)?.[1]
+  // Post URLs can gain tracking parameters. Other transient routes (search,
+  // compose, etc.) belong to a particular browser history entry.
+  function pageKey() {
+    const id = status(location.pathname)
+    if (id) return 'status:'+id
+    if (location.pathname === '/home') return 'home'
+    return location.pathname+':'+(window.navigation?.currentEntry?.key || '')
+  }
+  let page, remembered, lookup = 0
+  function remember(panel) {
+    lookup++
+    remembered = panel
+    chrome.runtime.sendMessage({type:'wellput-panel', page, panel}).catch(()=>{})
+  }
+  function rememberOpen() {
+    remember({target, position, linked:!!box, dialog:!!box?.closest('[role="dialog"]')})
+  }
+  function changePage() {
+    const next = pageKey()
+    if (next === page) return
+    page = next
+    remembered = null
+    dismiss()
+    position = undefined
+    const token = ++lookup
+    chrome.runtime.sendMessage({type:'wellput-panel', page}).then(panel => {
+      if (!panel || token !== lookup || open) return
+      remembered = panel
+      restore()
+    }).catch(()=>{})
+  }
   const sessions = new WeakMap()
   function sessionId(el) {
     if (!sessions.has(el)) sessions.set(el, crypto.randomUUID())
@@ -80,12 +112,62 @@
     const parent = cards.filter(card => card.matches('article')).map(permalink).filter(Boolean).at(-1)
     return parent ? {target:parent} : {kind:'post',target:'post:'+sessionId(editor)}
   }
+  function matchingEditor(panel) {
+    if (!panel.linked) return
+    const editors = [...document.querySelectorAll(selector)].filter(el =>
+      !!el.closest('[role="dialog"]') === panel.dialog && el.getClientRects().length)
+    const exact = editors.filter(el => composer(el)?.target === panel.target)
+    if (exact.length === 1) return exact[0]
+    // X can rebuild Home's inline composer or a compose history entry.
+    // Do not attach a quote to a different (or unidentifiable) source.
+    const home = page === 'home' && !panel.dialog
+    const composeEntry = location.pathname.startsWith('/compose/') && window.navigation?.currentEntry?.key
+    if (editors.length !== 1 || !(home || composeEntry)) return
+    const [kind, session, quote] = panel.target.split(':')
+    const candidate = composer(editors[0])
+    if (!session || candidate?.kind !== kind || candidate.target.split(':')[2] !== quote) return
+    sessions.set(editors[0], session)
+    return editors[0]
+  }
+  function restore() {
+    if (!remembered || open || document.hidden || pageKey() !== page) return
+    const editor = matchingEditor(remembered)
+    // A status page can open even while X is still rendering the reply box.
+    if (!editor && (remembered.dialog || status(location.pathname) !== remembered.target)) return
+    box = editor
+    target = remembered.target
+    position = remembered.position
+    showPanel(false)
+  }
+  // Draft-style editors represent each line as a block. innerText can add
+  // extra breaks for empty blocks and drop emoji rendered as images.
+  function composerText(editor) {
+    const blocks = editor.querySelectorAll('[data-block="true"]')
+    const text = blocks.length ? Array.from(blocks, block => {
+      if (!block.querySelector('img[alt]')) return block.textContent
+      const line = block.cloneNode(true)
+      for (const img of line.querySelectorAll('img[alt]')) img.replaceWith(img.alt)
+      return line.textContent
+    }).join('\n') : editor.innerText
+    return text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ')
+  }
   // Shared only with the extension's isolated scripts in this tab.
   globalThis.wellputComposer=()=>{
     const current = open && box && composer(box)
-    return current && current.target === target ? {box,...current} : null
+    if (!current || current.target !== target || pageKey() !== page) return null
+    const editor = box
+    return {box:editor, editorId:sessionId(editor), ...current, read:() => composerText(editor)}
   }
+  // Only signal changes here. The panel reads the tracked editor in the
+  // extension's isolated world and never posts its contents to the page.
+  let inputTimer
+  document.addEventListener('input', e => {
+    if (!open || !box?.contains(e.target)) return
+    clearTimeout(inputTimer)
+    inputTimer = setTimeout(() => { if (open) post('wellput-input') }, 75)
+  }, true)
   function dismiss() {
+    frame?.classList.remove('loaded')
     if (open) {
       open = false
       frame.hidden = true
@@ -96,16 +178,21 @@
     box = target = undefined
   }
   function track(el) {
+    changePage()
     if (el === mount) return
     const editor = el?.closest?.(selector)
     const id = composer(editor)?.target
     if (open && (!id || id === target)) {
       // A shortcut can open the panel before the reply editor has focus.
-      if (id) box = editor
+      if (id && editor !== box) {
+        box = editor
+        rememberOpen()
+      }
       return layout()
     }
     if (!id) return dismiss()
     if (editor !== box || target !== id) {
+      if (remembered && id !== remembered.target) remembered = null
       dismiss()
       box = editor
       target = id
@@ -128,11 +215,29 @@
   }, true)
   window.addEventListener('blur', () => { button.hidden = true })
   window.addEventListener('focus', () => track(document.activeElement))
-  window.addEventListener('popstate', () => track(document.activeElement))
+  window.navigation?.addEventListener('currententrychange', changePage)
+  window.addEventListener('popstate', changePage)
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) { page = undefined; changePage() }
+  })
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) dismiss()
+    if (document.hidden) return
+    changePage()
+    if (open) layout()
+    else if (remembered) restore()
     else track(document.activeElement)
   })
+  // Listen to X's own submit controls, never to Wellput's draft actions.
+  document.addEventListener('click', e => {
+    const submit = e.target.closest?.('[data-testid="tweetButton"],[data-testid="tweetButtonInline"]')
+    if (!open || !submit || submit.closest(':disabled,[aria-disabled="true"]') || pageKey() !== page) return
+    const dialog = submit.closest('[role="dialog"]')
+    if (dialog !== (box?.closest('[role="dialog"]') || null)) return
+    const scope = submit.closest('[data-testid="tweetComposer"],form')
+    if (box && scope && !scope.contains(box)) return
+    remember(null)
+    dismiss()
+  }, true)
   document.addEventListener('keydown', e => {
     if (!e.altKey || e.ctrlKey || e.shiftKey || e.code !== 'KeyX' || e.isComposing) return
     if (!editorFocused() && (!status(location.pathname) || e.target.closest('input,textarea,[contenteditable],[role="dialog"]'))) return
@@ -162,9 +267,14 @@
   const clamp = (x, max) => Math.max(10, Math.min(x, max-10))
   function layout() {
     if (!chrome.runtime?.id) { mount.remove(); clearInterval(timer); return }
+    if (pageKey() !== page) return changePage()
+    if (open && remembered?.linked && composer(box)?.target !== target) {
+      box = matchingEditor(remembered)
+      if (!box && remembered.dialog) return dismiss()
+    }
     if (!target || (box ? composer(box)?.target : status(location.pathname)) !== target) return dismiss()
     if (open) {
-      const width = Math.min(innerWidth-20, 410)
+      const width = Math.min(innerWidth-20, panelWidth)
       const height = Math.min(innerHeight-20, contentHeight)
       if (!position) {
         const left = anchor.right + 12
@@ -204,12 +314,28 @@
     button.style.top = clamp(best[1], innerHeight-36)+'px'
   }
   function toggle() {
-    if (!open && (!editorFocused() || composer(box)?.target !== target)) {
+    changePage()
+    if (open) {
+      // Restore focus before hiding the frame can move it to the page body.
+      box?.focus({preventScroll:true})
+      remember(null)
+      open = false
+      frame.hidden = true
+      button.setAttribute('aria-expanded', 'false')
+      post('wellput-sleep')
+      return layout()
+    }
+    if (!editorFocused() || composer(box)?.target !== target) {
       dismiss()
       target = status(location.pathname)
       if (!target) return
-      position = {x:innerWidth-426, y:64}
+      position = {x:innerWidth-panelWidth-16, y:64}
     }
+    remembered = null
+    showPanel(true)
+    if (open) rememberOpen()
+  }
+  function showPanel(focus) {
     if (!frame) {
       frame = document.createElement('iframe')
       frame.title = 'Wellput writing assistant'
@@ -222,13 +348,11 @@
       }
       root.append(frame)
     }
-    // Restore focus before hiding the frame can move it to the page body.
-    if (open) box?.focus({preventScroll:true})
-    open = !open
-    frame.hidden = !open
-    button.hidden = open
-    button.setAttribute('aria-expanded', String(open))
-    if (!open) post('wellput-sleep')
+    if (box) anchor = box.getBoundingClientRect()
+    open = true
+    frame.hidden = false
+    button.hidden = true
+    button.setAttribute('aria-expanded', 'true')
     layout()
     if (open) {
       frame.style.transformOrigin = !box ? 'right top' :
@@ -236,7 +360,7 @@
       if (readyTarget === target) readyTarget = undefined
       theme = undefined
       syncTheme()
-      frame.focus()
+      if (focus) frame.focus()
       if (connected) post('wellput-open')
     }
   }
@@ -255,6 +379,9 @@
     if (!open) return
     if (e.data === 'collapse') toggle()
     else if (Number.isFinite(e.data?.height)) {
+      // Reuse one iframe, but never show the previous page's draft while
+      // the panel is still loading a different conversation.
+      if (e.data.target !== target) return
       contentHeight = Math.ceil(e.data.height)
       frame.classList.add('loaded')
       layout()
@@ -264,14 +391,17 @@
       shield.style.cssText='position:absolute;inset:0;pointer-events:auto;cursor:grabbing;user-select:none'
       root.append(shield)
       const {x,y}=position
+      const finish=()=>{
+        shield.remove()
+        if (open && pageKey() === page) rememberOpen()
+      }
       shield.onmousemove=event=>{
-        if(!event.buttons)return shield.remove()
+        if(!event.buttons)return finish()
         position.x=x+event.screenX-e.data.drag.x
         position.y=y+event.screenY-e.data.drag.y
         layout()
       }
-      shield.onmouseup=()=>shield.remove()
-      shield.onmouseleave=()=>shield.remove()
+      shield.onmouseup=shield.onmouseleave=finish
     }
   })
   let pending=false
@@ -287,6 +417,9 @@
   document.addEventListener('scroll',()=>{if(!open)schedule()},{capture:true,passive:true})
   const timer = setInterval(() => {
     if (document.hidden) return
+    if (!chrome.runtime?.id) return layout()
+    changePage()
+    if (!open && remembered) restore()
     if (target) syncTheme()
     if (!open && editorFocused()) track(box)
     else layout()

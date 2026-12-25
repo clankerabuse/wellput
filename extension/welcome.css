@@ -1,0 +1,60 @@
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+:root {
+  color-scheme:light dark;
+  --card:light-dark(#fff,#191e2a);
+  --ink:light-dark(#151e36,#f3f6ff);
+  --copy:light-dark(#424f6a,#c8d1e6);
+  --sub:light-dark(#606d87,#acbad4);
+  --line:light-dark(#e2e8f4,#323e53);
+  --blue:light-dark(#2c51d6,#a3bdff);
+  --sky:light-dark(#edf4ff,#1f2c46);
+  font:16px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  background:light-dark(#f4f7fc,#10141d);
+  color:var(--ink);
+}
+body { font:inherit; margin:0; min-height:100svh; display:grid; place-items:center; padding:32px 16px }
+main { width:min(100%,568px) }
+header { display:flex; align-items:center; justify-content:center; gap:10px; font-size:23px; font-weight:680; letter-spacing:-.85px; margin-bottom:24px }
+article,dialog { background:var(--card); border-radius:24px; border:1px solid var(--line); box-shadow:0 14px 45px #122d6510,0 2px 6px #071d4607; overflow:hidden }
+.sky { background:linear-gradient(120deg,var(--sky),light-dark(#f6f9ff,#192236)); position:relative; height:144px; display:flex; align-items:center; padding:0 36px }
+.sky img { height:100%; position:absolute; right:0; bottom:0; pointer-events:none }
+ol { display:flex; align-items:start; gap:27px; margin:0; padding:0; list-style:none; counter-reset:steps }
+li { counter-increment:steps; color:var(--sub); font-size:13px; font-weight:550; text-align:center; width:54px; position:relative }
+li::before { content:counter(steps); background:var(--card); border:1px solid var(--line); display:grid; place-items:center; width:29px; height:29px; margin:0 auto 7px; border-radius:50%; font-size:14px }
+li+li::after { position:absolute; content:""; width:36px; height:1px; top:15px; right:calc(100% - 4px); background:light-dark(#c6d5ef,#465879) }
+li[aria-current],li.done { color:var(--blue) }
+li[aria-current]::before { color:white; background:#355ae8; border-color:transparent; box-shadow:0 0 0 5px #4975fa1b }
+li.done::before { content:"✓"; font-weight:bold; border-color:currentColor }
+.content { padding:32px 40px 24px }
+h1,h2 { font-size:clamp(25px,5vw,32px); line-height:1.2; letter-spacing:-1.15px; font-weight:670; margin:0 }
+p { margin:12px 0 0; color:var(--copy) }
+button,a { font:inherit; cursor:pointer; color:var(--blue); text-underline-offset:3px }
+button { padding:0; background:none; border:0 }
+:focus-visible { outline:3px solid var(--blue); outline-offset:4px }
+.primary { display:flex; justify-content:center; align-items:center; gap:10px; min-height:50px; width:100%; background:#3157e4; border-radius:12px; text-decoration:none; color:white; font-weight:620; margin:26px 0 0; box-shadow:0 2px 4px #3558d524 }
+.primary:hover { background:#2649cb }
+.primary:disabled { opacity:.68; cursor:wait }
+#login { background:var(--ink); color:var(--card) }
+.primary svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.link { display:block; margin:16px auto 0; font-weight:550; font-size:14px }
+.link:hover { text-decoration:underline }
+.fine { font-size:13.5px; text-align:center; color:var(--sub) }
+#status { background:var(--sky); padding:12px; font-size:14px; border-radius:10px }
+#waiting { margin-top:18px; font-size:15px }
+.dot { display:inline-block; width:8px; height:8px; background:var(--blue); border-radius:50%; margin-right:9px; box-shadow:0 0 0 4px #4975fa18 }
+details { margin-top:26px; padding-top:18px; border-top:1px solid var(--line); color:var(--sub); font-size:14px }
+summary { cursor:pointer; font-weight:550 }
+kbd { font-family:inherit; font-weight:600; font-size:.9em; padding:1px 6px; border-radius:5px; background:var(--sky); border:1px solid var(--line) }
+dialog { width:min(90%,440px); padding:30px; color:var(--ink) }
+dialog::backdrop { background:#0b153d70 }
+@media(max-width:535px) {
+  .sky { padding:0 18px; height:114px }
+  .sky img { max-width:34% }
+  .content { padding:26px 22px 20px }
+  ol { gap:15px }
+  li+li::after { width:24px; right:calc(100% - 4px) }
+}
+@media(max-width:380px){ .sky img { display:none } .sky { justify-content:center } }
+
+#command { display:block; overflow-wrap:anywhere; user-select:all; padding:12px; margin-top:10px; background:var(--sky); border-radius:8px }
